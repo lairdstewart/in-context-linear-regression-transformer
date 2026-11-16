@@ -22,13 +22,13 @@ class Config:
     k: int = 16  # in-context examples per sequence
     sigma2: float = 0.125  # label noise variance
     num_tasks_max: int = 2**15  # rows in the master task array
-    ood_eval_size: int = 512  # sequences in the OOD eval set
+    eval_size: int = 512  # sequences in each eval set (D(1), D(M), D(inf))
 
     # Seeds
     seed_init: int = 1  # model init
     seed_tasks: int = 2  # master task array
     seed_train: int = 3  # training batches (mixed with the step number)
-    seed_ood: int = 4  # OOD eval set
+    seed_eval: int = 4  # eval sets (mixed with a per-set key)
 
     # Model (172k)
     num_layers: int = 2

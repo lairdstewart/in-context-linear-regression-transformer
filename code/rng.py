@@ -1,6 +1,6 @@
 """
 Seed handling. Every config seed goes through `derive_seed`, so all four
-(init, tasks, train, OOD) are turned into PyTorch seeds the same way.
+(init, tasks, train, eval) are turned into PyTorch seeds the same way.
 """
 
 import numpy as np

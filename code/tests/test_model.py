@@ -79,7 +79,7 @@ def test_readout_is_first_coordinate_at_x_tokens() -> None:
 
 def test_forward_shape() -> None:
     cfg = Config()
-    xs, ys, _ = data.make_ood_eval_set(cfg)
+    xs, ys, _ = data.make_eval_set(cfg, None, 0)
     assert make_model(cfg)(xs, ys).shape == ys.shape
 
 
@@ -88,7 +88,7 @@ def test_causal_and_no_label_leak() -> None:
     y_k or anything later must not change it."""
     cfg = Config()
     model = make_model(cfg).eval()
-    xs, ys, _ = data.make_ood_eval_set(cfg)
+    xs, ys, _ = data.make_eval_set(cfg, None, 0)
     k = 5
     xs2, ys2 = xs.clone(), ys.clone()
     ys2[:, k:] += 1.0  # y_k (0-indexed k) and later
@@ -99,11 +99,11 @@ def test_causal_and_no_label_leak() -> None:
     assert not torch.allclose(a[:, k + 1 :], b[:, k + 1 :])
 
 
-def test_ood_loss_at_init() -> None:
+def test_inf_loss_at_init() -> None:
     """An untrained model predicts ~0, so its loss is ~E[y^2] = d + sigma2
     (~8.1-8.6 for d = 8). Weak: catches gross data/readout bugs only."""
     cfg = Config()
-    xs, ys, _ = data.make_ood_eval_set(cfg)
+    xs, ys, _ = data.make_eval_set(cfg, None, 0)
     with torch.no_grad():
         loss = F.mse_loss(make_model(cfg)(xs, ys), ys).item()
     assert 7.5 < loss < 9.0

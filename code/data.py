@@ -3,7 +3,7 @@ In-context linear regression data (spec: progress-check/progress-check.typ).
 
 All randomness goes through an explicit `torch.Generator`. Everything is
 generated on CPU so results don't depend on the training device. Nothing is
-stored on disk: the task array (1 MB) and OOD eval set (0.3 MB) are rebuilt
+stored on disk: the task array (1 MB) and eval sets (0.3 MB each) are rebuilt
 from their seeds in milliseconds.
 """
 
@@ -73,8 +73,27 @@ def train_batch(
     return xs, ys
 
 
-def make_ood_eval_set(
-    cfg: Config,
+def make_eval_set(
+    cfg: Config, tasks: torch.Tensor | None, key: int
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-    gen = make_generator(cfg.seed_ood)
-    return sample_batch(None, cfg.ood_eval_size, gen, cfg.k, cfg.d, cfg.sigma2)
+    """Fixed eval set of cfg.eval_size sequences: xs, ys, ws.
+
+    tasks: as in sample_batch (None = fresh tasks, D(inf)).
+    key: mixed into cfg.seed_eval. Use M for D(M) (so D(1) is key 1) and 0
+        for D(inf).
+    """
+    gen = make_generator(cfg.seed_eval, key)
+    return sample_batch(tasks, cfg.eval_size, gen, cfg.k, cfg.d, cfg.sigma2)
+
+
+def make_eval_sets(
+    cfg: Config, M: int
+) -> dict[str, tuple[torch.Tensor, torch.Tensor]]:
+    """{"1": D(1), "M": D(M), "inf": D(inf)} as (xs, ys)."""
+    tasks = make_task_array(cfg)
+    sets = {
+        "1": make_eval_set(cfg, tasks[:1], 1),
+        "M": make_eval_set(cfg, tasks[:M], M),
+        "inf": make_eval_set(cfg, None, 0),
+    }
+    return {name: (xs, ys) for name, (xs, ys, _) in sets.items()}
