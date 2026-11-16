@@ -1,0 +1,84 @@
+"""
+Run configuration (spec: progress-check/progress-check.typ).
+
+All defaults live in `Config`. A TOML file in configs/ overrides any of them;
+code receives the resulting `Config` as an argument.
+"""
+
+import dataclasses
+import json
+import tomllib
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any
+
+
+@dataclass(frozen=True)
+class Config:
+    Ms: tuple[int, ...] = (64,)  # task diversities; one run per M
+
+    # Data
+    d: int = 8  # task dimension
+    k: int = 16  # in-context examples per sequence
+    sigma2: float = 0.125  # label noise variance
+    num_tasks_max: int = 2**15  # rows in the master task array
+    ood_eval_size: int = 512  # sequences in the OOD eval set
+
+    # Seeds
+    seed_init: int = 1  # model init
+    seed_tasks: int = 2  # master task array
+    seed_train: int = 3  # training batches (mixed with the step number)
+    seed_ood: int = 4  # OOD eval set
+
+    # Model (172k)
+    num_layers: int = 2
+    num_heads: int = 4
+    d_embed: int = 128
+    d_mlp: int = 128
+
+    # Training
+    steps: int = 150_000  # T
+    batch_size: int = 1024
+    lr: float = 0.003  # max learning rate eta
+    warmup_steps: int = 50_000
+    betas: tuple[float, float] = (0.9, 0.999)
+    eps: float = 1e-8
+
+    # Checkpoints
+    log_ckpts_per_decade: int = 50
+    linear_ckpt_every: int = 1000
+    resume_every: int = 1000  # how often latest.pt is overwritten
+
+    def __post_init__(self) -> None:
+        if not self.Ms:
+            raise ValueError("Ms is empty")
+        for M in self.Ms:
+            if not 1 <= M <= self.num_tasks_max:
+                raise ValueError(f"M={M} not in [1, {self.num_tasks_max}]")
+
+    @classmethod
+    def from_dict(cls, d: dict[str, Any]) -> "Config":
+        """Override defaults with `d`. Unknown keys are an error."""
+        fields = {f.name for f in dataclasses.fields(cls)}
+        unknown = set(d) - fields
+        if unknown:
+            raise ValueError(f"unknown config keys: {sorted(unknown)}")
+        d = {k: tuple(v) if isinstance(v, list) else v for k, v in d.items()}
+        return cls(**d)
+
+    @classmethod
+    def from_toml(cls, path: Path) -> "Config":
+        with path.open("rb") as f:
+            return cls.from_dict(tomllib.load(f))
+
+    def save_json(self, path: Path) -> None:
+        path.write_text(json.dumps(asdict(self), indent=2) + "\n")
+
+    @classmethod
+    def load_json(cls, path: Path) -> "Config":
+        return cls.from_dict(json.loads(path.read_text()))
+
+    def same_run_settings(self, other: "Config") -> bool:
+        """Equal apart from Ms, so adding an M doesn't block resuming the
+        others."""
+        return dataclasses.replace(self, Ms=other.Ms) == other

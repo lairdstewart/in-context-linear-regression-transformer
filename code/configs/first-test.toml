@@ -1,0 +1,3 @@
+# First test run: 172k model, M = 64. Every key not set here uses the default
+# in config.py; listing one here overrides it.
+Ms = [64]

@@ -1,0 +1,65 @@
+"""
+In-context linear regression data (spec: progress-check/progress-check.typ).
+
+All randomness goes through an explicit `torch.Generator`. Everything is
+generated on CPU so results don't depend on the training device. Nothing is
+stored on disk: the task array (1 MB) and OOD eval set (0.3 MB) are rebuilt
+from their seeds in milliseconds.
+"""
+
+import torch
+
+from config import Config
+from rng import make_generator
+
+
+def sample_task_array(
+    gen: torch.Generator, num_tasks: int, d: int
+) -> torch.Tensor:
+    """Master task array, shape (num_tasks, d), rows i.i.d. N(0, I).
+
+    T_M is its first M rows.
+    """
+    return torch.randn(num_tasks, d, generator=gen)
+
+
+def sample_batch(
+    tasks: torch.Tensor | None,
+    batch_size: int,
+    gen: torch.Generator,
+    k: int,
+    d: int,
+    sigma2: float,
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Sample a batch of sequences.
+
+    tasks: (M, d) task set; each sequence gets a task drawn uniformly with
+        replacement from it. None means a fresh N(0, I) task per sequence
+        (M = infinity).
+
+    Returns xs (B, k, d), ys (B, k, 1), ws (B, d).
+
+    Draw order from `gen` (fixed, so results are reproducible): task indices
+    (or tasks, if M = infinity), then xs, then noise.
+    """
+    if tasks is None:
+        ws = torch.randn(batch_size, d, generator=gen)
+    else:
+        idx = torch.randint(len(tasks), (batch_size,), generator=gen)
+        ws = tasks[idx]
+    xs = torch.randn(batch_size, k, d, generator=gen)
+    noise = torch.randn(batch_size, k, 1, generator=gen) * sigma2**0.5
+    ys = xs @ ws.unsqueeze(-1) + noise  # B k d @ B d 1 -> B k 1
+    return xs, ys, ws
+
+
+def make_task_array(cfg: Config) -> torch.Tensor:
+    gen = make_generator(cfg.seed_tasks)
+    return sample_task_array(gen, cfg.num_tasks_max, cfg.d)
+
+
+def make_ood_eval_set(
+    cfg: Config,
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    gen = make_generator(cfg.seed_ood)
+    return sample_batch(None, cfg.ood_eval_size, gen, cfg.k, cfg.d, cfg.sigma2)

@@ -1,0 +1,6 @@
+# Short end-to-end test (a few minutes): checkpoints, loss log, resume.
+Ms = [64]
+steps = 2000
+warmup_steps = 1000
+linear_ckpt_every = 500
+resume_every = 500
