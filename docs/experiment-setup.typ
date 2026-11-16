@@ -29,7 +29,7 @@
   table.hline(),
 )
 
-#heading(numbering: none)[Appendix: training setup]
+#heading(numbering: none)[Experiment setup]
 
 A task is a latent regression vector $tk in RR^D$. Given a task, a sequence
 $x_k tilde q(x) = Nrm(0, I_D)$ and
@@ -50,7 +50,7 @@ $TT_1 subset.eq TT_2 subset.eq dots.c subset.eq TT_infinity$. In particular, the
 root task $tk_1$ is in every task set, so all models can be compared on the same
 distribution $q(S | tk_1)$.
 
-Following Carroll et al. @carroll2025 (App. A.2), each sequence
+Following Carroll et al. (App. A.2), each sequence
 $S = (x_1, y_1, ..., x_K, y_K)$ is encoded as $2K$ tokens in $RR^(D+1)$: each
 input $x_k$ becomes the token $(0, x_k)$ and each label $y_k$ becomes the token
 $(y_k, 0, ..., 0)$. The prediction $hat(y)_k$ is the first coordinate of the
@@ -59,21 +59,26 @@ output coordinates are ignored in both training and evaluation.
 
 todo: define $D(infinity)$
 
-Carroll et al. @carroll2025 reuse the model architecture from Hoogland et al.
-@hoogland2024. Wherever they do not specify details about the model or training
-process (e.g., dropout, Adam $epsilon$, gradient clipping, and precision) I
-assume these are taken from Hoogland et al.'s code @timaeus2024icl.
+Carroll et al. reuse the model architecture from Hoogland et al. Wherever they
+do not specify details about the model or training process (e.g., dropout, Adam
+$epsilon$, gradient clipping, and precision) I assume these are taken from
+Hoogland et al.'s code.
 
-Carroll share results for three smaller models in App. I of @carroll2025. I
+Carroll share results for three smaller models in App. I of Caroll 2025. I
 choose to reproduce results with 172k parameters and 4 heads because it keeps
 the number of heads constant and only changes the width as compared to their
 primary 2.65M model.
 
-Unless otherwise specified, all settings use PyTorch defaults (version 2.15).
+Carroll et al. train 24 values of $M$, from 1 to $2^15$ plus $infinity$. That is
+too expensive for me, so I train fewer. So far I only use $M = 64$. todo: pick
+the rest of the $M$ values.
 
-Each seed $s$ in the training table becomes a PyTorch seed via NumPy's
-`SeedSequence([s])`. The training batch for update $t$ uses
-`SeedSequence([3, t])`, so it depends only on $t$.
+I save checkpoints at steps 0 and $T$, every 1000 steps, and at 50 log-spaced
+steps per decade (260 in total). That is 363 checkpoints per run. Carroll et al.
+save every 100 steps and at 1000 log-spaced steps, 2203 in total. todo: why
+sparser.
+
+Unless otherwise specified, all settings use PyTorch defaults (version 2.15).
 
 #figure(
   spec(
@@ -240,15 +245,9 @@ Each seed $s$ in the training table becomes a PyTorch seed via NumPy's
     [fp32],
     icl,
     [],
-    [Seeds: init, task array, \ training batches, OOD eval set],
-    [1, 2, 3, 4],
-    [#carroll (init only)],
-    [],
     [Initialization],
     [PyTorch default, same for all $M$],
     carroll,
   ),
   caption: [Training (same for both models).],
 )
-
-#bibliography("refs.bib", style: "ieee")

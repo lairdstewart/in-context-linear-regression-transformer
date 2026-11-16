@@ -58,6 +58,21 @@ def make_task_array(cfg: Config) -> torch.Tensor:
     return sample_task_array(gen, cfg.num_tasks_max, cfg.d)
 
 
+def train_batch(
+    tasks: torch.Tensor | None, step: int, cfg: Config
+) -> tuple[torch.Tensor, torch.Tensor]:
+    """Training batch for optimizer update `step` (1-indexed).
+
+    Depends only on (cfg.seed_train, step), so resuming reproduces the same
+    data.
+    """
+    gen = make_generator(cfg.seed_train, step)
+    xs, ys, _ = sample_batch(
+        tasks, cfg.batch_size, gen, cfg.k, cfg.d, cfg.sigma2
+    )
+    return xs, ys
+
+
 def make_ood_eval_set(
     cfg: Config,
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:

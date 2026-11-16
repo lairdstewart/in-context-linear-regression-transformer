@@ -26,22 +26,6 @@ from tqdm import tqdm
 import data
 from config import Config
 from model import InContextRegressionTransformer, make_model
-from rng import make_generator
-
-
-def train_batch(
-    tasks: torch.Tensor | None, step: int, cfg: Config
-) -> tuple[torch.Tensor, torch.Tensor]:
-    """Training batch for optimizer update `step` (1-indexed).
-
-    Depends only on (cfg.seed_train, step), so resuming reproduces the same
-    data.
-    """
-    gen = make_generator(cfg.seed_train, step)
-    xs, ys, _ = data.sample_batch(
-        tasks, cfg.batch_size, gen, cfg.k, cfg.d, cfg.sigma2
-    )
-    return xs, ys
 
 
 def checkpoint_steps(cfg: Config) -> list[int]:
@@ -54,7 +38,7 @@ def checkpoint_steps(cfg: Config) -> list[int]:
     return sorted(log_steps | lin_steps | {0, T})
 
 
-def lr_at(update: int, cfg: Config) -> float:
+def calc_lr(update: int, cfg: Config) -> float:
     """eta_t = eta * min(1, t / warmup) for update t = 1, 2, ..."""
     return cfg.lr * min(1.0, update / cfg.warmup_steps)
 
@@ -178,7 +162,9 @@ def train(
         tqdm.write(f"M={M}: starting ({out})")
 
     model.train()
-    pending: list[tuple[int, float, torch.Tensor]] = []  # flushed in batches
+    # list[(step, learning rate, loss)] that haven't been written to out yet.
+    # Flushed in batches
+    pending: list[tuple[int, float, torch.Tensor]] = []
 
     def flush() -> float | None:
         if not pending:
@@ -200,8 +186,8 @@ def train(
     )
     last: float | None = None
     for t in range(start + 1, cfg.steps + 1):
-        xs, ys = train_batch(tasks, t, cfg)
-        lr = lr_at(t, cfg)
+        xs, ys = data.train_batch(tasks, t, cfg)
+        lr = calc_lr(t, cfg)
         loss = train_step(model, optimizer, xs.to(device), ys.to(device), lr)
 
         pending.append((t, lr, loss))

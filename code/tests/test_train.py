@@ -9,7 +9,8 @@ import data
 import train as train_mod
 from config import Config
 from run import run_sweep, threads_per_worker
-from train import checkpoint_steps, lr_at, train, train_batch
+from data import train_batch
+from train import calc_lr, checkpoint_steps, train
 
 
 def test_checkpoint_steps() -> None:
@@ -26,10 +27,10 @@ def test_checkpoint_steps() -> None:
 
 def test_lr_schedule() -> None:
     cfg = Config()
-    assert lr_at(1, cfg) == pytest.approx(cfg.lr / cfg.warmup_steps)
-    assert lr_at(cfg.warmup_steps // 2, cfg) == pytest.approx(cfg.lr / 2)
-    assert lr_at(cfg.warmup_steps, cfg) == cfg.lr
-    assert lr_at(cfg.steps, cfg) == cfg.lr
+    assert calc_lr(1, cfg) == pytest.approx(cfg.lr / cfg.warmup_steps)
+    assert calc_lr(cfg.warmup_steps // 2, cfg) == pytest.approx(cfg.lr / 2)
+    assert calc_lr(cfg.warmup_steps, cfg) == cfg.lr
+    assert calc_lr(cfg.steps, cfg) == cfg.lr
 
 
 def test_train_batch_depends_only_on_step() -> None:
@@ -88,17 +89,17 @@ def test_interrupted_run_resumes_exactly(
 ) -> None:
     train(tiny_cfg, 4, tmp_path / "ref", "cpu")
 
-    real_batch = train_mod.train_batch
+    real_batch = data.train_batch
 
     def crashing_batch(tasks, step, cfg):  # type: ignore[no-untyped-def]
         if step == 17:  # after the step-10 save, before the step-20 one
             raise Interrupt
         return real_batch(tasks, step, cfg)
 
-    monkeypatch.setattr(train_mod, "train_batch", crashing_batch)
+    monkeypatch.setattr(data, "train_batch", crashing_batch)
     with pytest.raises(Interrupt):
         train(tiny_cfg, 4, tmp_path / "resumed", "cpu")
-    monkeypatch.setattr(train_mod, "train_batch", real_batch)
+    monkeypatch.setattr(data, "train_batch", real_batch)
     train(tiny_cfg, 4, tmp_path / "resumed", "cpu")
 
     assert_same_run(tmp_path / "ref", tmp_path / "resumed")

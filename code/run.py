@@ -32,7 +32,6 @@ from train import (
     is_finished,
     make_optimizer,
     train,
-    train_batch,
     train_step,
 )
 
@@ -73,7 +72,7 @@ def _bench_worker(
 
     def run(first: int, n: int) -> None:
         for t in range(first, first + n):
-            xs, ys = train_batch(tasks, t, cfg)
+            xs, ys = data.train_batch(tasks, t, cfg)
             train_step(model, optimizer, xs.to(device), ys.to(device), cfg.lr)
         sync(device)
 
@@ -190,7 +189,7 @@ def run_sweep(
 def main() -> None:
     p = argparse.ArgumentParser(description="Train one run per M in a config.")
     p.add_argument("config", type=Path, help="TOML file, e.g. configs/x.toml")
-    p.add_argument("--device", default=default_device())
+    p.add_argument("--device", default=default_device())  # cuda, mps, cpu
     p.add_argument(
         "--workers",
         default="auto",
