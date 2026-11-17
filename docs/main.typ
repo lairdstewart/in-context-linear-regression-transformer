@@ -6,6 +6,9 @@
 
 #outline(depth: 2)
 
+#include "plan.typ"
+#include "notation.typ"
+#include "data.typ"
 #include "model.typ"
 #include "experiment.typ"
 #include "code.typ"

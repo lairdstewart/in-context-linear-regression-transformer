@@ -2,63 +2,87 @@
 
 = Code architecture
 
-How to run things: `code/README.md`.
+How to run things: `README.md`. All paths below are relative to `code/`.
 
-== Data: nothing on disk
+== Pipeline
 
-All data is generated on CPU from seeds and held in memory only. Each seed goes
-through `rng.derive_seed` (numpy `SeedSequence`), so `(seed, key)` pairs give
-independent streams.
+#figure(
+  diagram(
+    "flowchart LR
+    cfg[\"configs/name.toml\"] --> run[\"run.py\"]
+    run --> t1[\"train M=16\"]
+    run --> t2[\"train M=32\"]
+    run --> t3[\"train M=...\"]
+    t1 & t2 & t3 --> out[(\"runs/name/M*/\")]
+    out --> ev[\"eval.py\"]
+    ev -->|eval.csv| out
+    out --> pl[\"plot_*.py\"]",
+  ),
+  caption: [One config, one run per $M$ (in parallel), then post-hoc eval and
+    plots.],
+)
+
+== Where things live
 
 #figure(
   spec(
-    (auto, auto, auto),
-    ("Object", "Generated from", "Notes"),
-    [Task array],
-    [`seed_tasks`],
-    [$2^15 times D$ (1 MB). $TT_M$ = first $M$ rows, which gives the nesting.],
-
-    [Training batch $t$],
-    [(`seed_train`, $t$)],
-    [Rebuilt per update, so resuming reproduces the same data.],
-
-    [Eval sets],
-    [(`seed_eval`, key)],
-    [Key $= M$ for $DD^((M))$, $0$ for $DD^((infinity))$. See Evaluation.],
-
-    [Model init],
-    [`seed_init`],
-    [Same for all $M$.],
+    (auto, auto),
+    ("What", "Where"),
+    [Config defaults],
+    [`Config` in `config.py`],
+    [Config overrides],
+    [`configs/<name>.toml` (only the keys that differ)],
+    [Config of a run],
+    [`runs/<name>/M{M}/config.json`],
+    [Data],
+    [Nowhere: regenerated from seeds (see Data)],
+    [Weights],
+    [`runs/<name>/M{M}/checkpoints/step-XXXXXX.pt`],
+    [Resume state],
+    [`runs/<name>/M{M}/latest.pt`],
+    [Training loss],
+    [`runs/<name>/M{M}/loss.csv`],
+    [Eval losses, $tcrit(M)$],
+    [`runs/<name>/M{M}/eval.csv`],
+    [Plots],
+    [Not saved; shown on screen],
   ),
-  caption: [Sources of randomness.],
+  caption: [Storage.],
 )
 
-$M = infinity$ is `tasks=None`: a fresh $Nrm(0, I_D)$ task per sequence.
-
-== Config
-
-Defaults: `Config` in `code/config.py`. A TOML file in `code/configs/` overrides
-any of them; unknown keys are an error. `Ms` lists the task diversities; each
-$M$ becomes its own run. Resuming refuses if the config changed, except for
+A sweep is named after its TOML file. Each $M$ in `Ms` becomes its own run
+directory. Rerunning resumes; it refuses if the config changed, except for
 adding $M$s.
 
-== Outputs: `code/runs/<config name>/M{M}/`
+== One run over time
 
-- `config.json`: config of this run (`Ms` = just this $M$)
-- `checkpoints/step-XXXXXX.pt`: weights after XXXXXX updates
-- `latest.pt`: model + optimizer + step, for resuming (every 1k steps)
-- `loss.csv`: step, lr, training loss per update
-- `eval.csv`: step, loss on $DD^((1)), DD^((M)), DD^((infinity))$, is_tcrit
-  (from `eval.py`)
+#figure(
+  diagram(
+    "sequenceDiagram
+    participant R as run.py
+    participant T as train.py
+    participant D as data.py
+    participant F as runs/name/M
+    participant E as eval.py
+    R->>T: config, M
+    loop each step t
+      T->>D: batch t
+      D-->>T: sequences
+      T->>F: weights (if t in C)
+    end
+    E->>F: read weights
+    E->>D: eval sets
+    E->>F: eval.csv",
+  ),
+  caption: [Training writes weights; evaluation reads them later.],
+)
 
-== Files (`code/`)
+== Files
 
-- `config.py`: `Config` dataclass, all defaults
-- `rng.py`: seeds $->$ PyTorch generators
-- `data.py`: task array, training batches, eval sets
-- `model.py`: model + tokenization, copied from timaeus-research/icl
-- `train.py`: one run (training loop, checkpoints, resume)
-- `run.py`: CLI; runs all $M$s of a config in parallel workers
-- `eval.py`: evaluates checkpoints $->$ `eval.csv`
+- `config.py`: all settings and defaults
+- `rng.py`, `data.py`: seeds, tasks, batches, eval sets
+- `model.py`: transformer + tokenization (from timaeus-research/icl)
+- `train.py`: one run; `run.py`: all $M$s of a config in parallel
+- `eval.py`: checkpoints $->$ `eval.csv`
 - `plot_eval.py`, `plot_loss.py`: plots for one run
-- `tests/`: pytest suite (incl. tiny end-to-end, resume, parallel runs)
+- `tests/`: pytest suite

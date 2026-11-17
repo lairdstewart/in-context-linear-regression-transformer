@@ -1,4 +1,4 @@
-"""Plot a run's eval.csv (from eval.py): loss on D(1), D(M), D(inf) vs step.
+"""Plot a run's eval.csv (from eval.py): loss on D(M), D(inf) vs step.
 
 Usage: uv run python plot_eval.py runs/<name>/M64
 """
@@ -22,8 +22,9 @@ def main() -> None:
     step = d["step"]
 
     _, ax = plt.subplots(figsize=(9, 5))
-    curves = [("loss_1", "D(1)"), ("loss_M", f"D(M={M})"), ("loss_inf", "D(∞)")]
-    for i, (col, label) in enumerate(curves):  # faint raw + smoothed
+    curves = [("loss_M", f"D(M={M})"), ("loss_inf", "D(∞)")]
+    # start=1 keeps colors consistent with earlier plots (D(1) was C0)
+    for i, (col, label) in enumerate(curves, start=1):  # faint raw + smoothed
         ax.plot(step, d[col], lw=0.8, color=f"C{i}", alpha=0.3)
         ax.plot(step, smooth(step, d[col]), lw=1.5, color=f"C{i}", label=label)
     ax.plot([], [], color="gray", alpha=0.3, label="raw (faint)")

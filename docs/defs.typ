@@ -31,3 +31,11 @@
   ..rows,
   table.hline(),
 )
+
+// Mermaid diagrams: #diagram("flowchart LR ...").
+#import "@preview/merman:0.6.0": mermaid
+#let diagram = mermaid.with(
+  theme-preset: "editor",
+  theme-appearance: "light",
+  document-context: true,
+)

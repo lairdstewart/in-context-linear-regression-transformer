@@ -2,36 +2,33 @@
 
 = Evaluation
 
-Post hoc, from saved checkpoints; training is untouched (`code/eval.py`).
-
-== Eval sets
-
-Three fixed sets of 512 sequences each, rebuilt from (`seed_eval`, key):
-
-#figure(
-  spec(
-    (auto, auto, auto),
-    ("Set", "Tasks", "Key"),
-    $DD^((1))$,
-    [$tk_1$ only],
-    [1],
-    $DD^((M))$,
-    [$TT_M$ (the run's training tasks)],
-    [$M$],
-    $DD^((infinity))$,
-    [fresh $Nrm(0, I_D)$ per sequence],
-    [0],
-  ),
-  caption: [Eval sets.],
-)
-
-Keying by $M$ makes $DD^((1))$ and $DD^((infinity))$ identical across runs, and
-$DD^((M=1)) = DD^((1))$ exactly.
+Post hoc, from saved checkpoints; training is untouched (`code/eval.py`). Eval
+sets: @eval-sets.
 
 == Loss
 
 Same as training: MSE, mean over sequences and all $K$ positions. Model on CPU,
 `eval()` mode, no grad.
+
+== Loss at initialization
+
+At init $hat(y)_k approx 0$, so loss $approx EE[y_k^2]$. Write
+$y_k = tk^top x_k + epsilon_k$, $epsilon_k tilde Nrm(0, sigma^2)$ independent of
+$x_k$. For fixed $tk$:
+$
+  EE[y_k^2] = underbrace(EE[(tk^top x_k)^2], norm(tk)^2)
+  + underbrace(2 EE[epsilon_k] EE[tk^top x_k], 0)
+  + underbrace(EE[epsilon_k^2], sigma^2)
+  = norm(tk)^2 + sigma^2,
+$
+using $EE[x_k x_k^top] = I_D$. So each set starts at its mean $norm(tk)^2$ plus
+$sigma^2$. Under $Nrm(0, I_D)$, $EE norm(tk)^2 = D = 8$ with standard deviation
+$sqrt(2D)$; a mean over $M$ tasks has standard deviation $sqrt(2D slash M)$
+($0.5$ at $M = 64$).
+
+Example (`seed_tasks = 2`): $TT_64$ has mean $norm(tk)^2 = 8.66$, so $DD^((64))$
+starts at $approx 8.8$ vs. $approx 8.1$ for $DD^((infinity))$. The gap is which
+tasks were drawn, not learning.
 
 == Critical time $tcrit(M)$
 
@@ -46,8 +43,9 @@ x-axis; 0.1 decade $approx$ Carroll's width early in training.
 
 == Plots
 
-`plot_eval.py`: the three losses vs. step (log-log), raw and smoothed
-$DD^((infinity))$ loss, a vertical line at $tcrit(M)$, and a horizontal line at
-$sigma^2$ (noise floor; loose, since unreachable at $k = 1$).
+`plot_eval.py`: $DD^((M))$ and $DD^((infinity))$ loss vs. step (log $x$, linear
+$y$, as in Carroll Fig. 1a), each raw (faint) and smoothed ($sigma = 0.1$
+decade), with a dot at $tcrit(M)$ on the smoothed $DD^((infinity))$ curve.
+$DD^((1))$ is in `eval.csv` but not plotted.
 
 #todo[one figure with $DD^((infinity))$ loss for every $M$ (Carroll Fig. 1a).]
