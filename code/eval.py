@@ -1,4 +1,4 @@
-"""Evaluate saved checkpoints on D(1), D(M), D(inf) (plan: ../eval-plan.md).
+"""Evaluate saved checkpoints on D(1), D(M), D(inf) (spec: docs/evaluation.typ).
 
 Usage: uv run python eval.py runs/<name>/M64   (one run)
        uv run python eval.py runs/<name>       (every M*/ in a sweep)

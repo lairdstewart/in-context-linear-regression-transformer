@@ -1,5 +1,5 @@
 """
-In-context linear regression data (spec: progress-check/progress-check.typ).
+In-context linear regression data (spec: docs/main.typ).
 
 All randomness goes through an explicit `torch.Generator`. Everything is
 generated on CPU so results don't depend on the training device. Nothing is

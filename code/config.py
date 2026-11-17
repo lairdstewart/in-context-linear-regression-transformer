@@ -1,5 +1,5 @@
 """
-Run configuration (spec: progress-check/progress-check.typ).
+Run configuration (spec: docs/main.typ).
 
 All defaults live in `Config`. A TOML file in configs/ overrides any of them;
 code receives the resulting `Config` as an argument.

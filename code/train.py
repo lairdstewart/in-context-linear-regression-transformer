@@ -1,6 +1,6 @@
 """
 Train the in-context regression model on q_M(S), one run per M in a config
-(spec: progress-check/progress-check.typ).
+(spec: docs/main.typ).
 
 `train` trains one run; run.py runs all Ms of a config. Rerunning resumes
 unfinished runs and skips finished ones. It refuses to resume a run whose
