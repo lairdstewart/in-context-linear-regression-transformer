@@ -27,18 +27,31 @@ at 1000 log-spaced steps, 2203 in total.
 Intentional differences from Carroll et al. (2025) and the choices made where
 the paper is ambiguous.
 
+=== Model and training
+
+These change the trained models.
+
+- Model size: 172k instead of 2.65M parameters.
 - No $M = infinity$ run: My experiments don't study generalization or
   performance on held-out tasks, so no model is trained on $q_infinity (S)$.
   `Config` only accepts $1 <= M <= 2^15$. $DD^((infinity))$ is still used for
-  evaluation and $tcrit(M)$.
+  evaluation.
 - Subset of $M$: Training and LLC estimation for all 24 values of $M$ is too
   expensive, so I use a subset.
-- Sparser checkpoints: $|C| = 363$ vs. 2203 (see Checkpoints). Storage and every
-  post hoc analysis (eval, PCA, LLC) scale with $|C|$. In float32, 2203
-  checkpoints are $approx 1.5$ GB per run for the 172k model and $approx 23$ GB
-  per run for the 2.65M model. Carroll App. C.4 finds PCA on the full $C$
-  similar to PCA on the log-spaced checkpoints alone.
-- Model size: 172k instead of 2.65M parameters (see Model).
+- Learning rate at step 1: Carroll warms up "linearly from 0". I use
+  $eta_t = eta dot min(1, t slash 50000)$ for updates $t = 1, 2, dots$, so the
+  first update already has a nonzero learning rate.
+
+=== Analysis and plots
+
+These don't affect training or the trained models, only what is saved and how
+results are computed and plotted afterwards.
+
+- Sparser checkpoints: $|C| = 363$ vs. 2203. Storage and every post hoc analysis
+  (eval, PCA, LLC) scale with $|C|$. In float32, 2203 checkpoints are
+  $approx 1.5$ GB per run for the 172k model and $approx 23$ GB per run for the
+  2.65M model. Carroll App. C.4 finds PCA on the full $C$ similar to PCA on the
+  log-spaced checkpoints alone.
 - Smoothing: $tcrit(M)$ is the step with the lowest $DD^((infinity))$ loss.
   Before finding it, the loss curve is smoothed with a Gaussian kernel so that
   noise doesn't decide the minimum. Carroll uses a standard deviation of 20 and
@@ -47,7 +60,5 @@ the paper is ambiguous.
   The two are about equal early in training; late in training, 20 of Carroll's
   checkpoints span only $approx 2000$ steps, so mine is much wider there.
 - $tcrit(M)$ excludes step 0: Smoothing is in $log_10 ("step")$, which is
-  undefined at 0. Carroll reports $tcrit(1) = 0$, so this changes $tcrit(1)$.
-- Learning rate at step 1: Carroll warms up "linearly from 0". I use
-  $eta_t = eta dot min(1, t slash 50000)$ for updates $t = 1, 2, dots$, so the
-  first update already has a nonzero learning rate.
+  undefined at 0. Carroll reports $tcrit(1) = 0$, so for $M = 1$ I report step 1
+  instead.
