@@ -42,8 +42,13 @@ def checkpoint_steps(cfg: Config) -> list[int]:
 
 
 def calc_lr(update: int, cfg: Config) -> float:
-    """eta_t = eta * min(1, t / warmup) for update t = 1, 2, ..."""
-    return cfg.lr * min(1.0, update / cfg.warmup_steps)
+    """eta_t = eta * min(1, (t - 1) / (warmup - 1)) for update t = 1, 2, ...
+
+    Linear from 0 at update 1 to eta at update `warmup`, then constant
+    (Carroll A.3). Update t uses the LR after t - 1 scheduler steps, as with
+    PyTorch's schedulers in Hoogland et al.'s code.
+    """
+    return cfg.lr * min(1.0, (update - 1) / (cfg.warmup_steps - 1))
 
 
 def make_optimizer(model: torch.nn.Module, cfg: Config) -> torch.optim.Adam:

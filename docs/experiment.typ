@@ -38,9 +38,16 @@ These change the trained models.
   evaluation.
 - Subset of $M$: Training and LLC estimation for all 24 values of $M$ is too
   expensive, so I use a subset.
-- Learning rate at step 1: Carroll warms up "linearly from 0". I use
-  $eta_t = eta dot min(1, t slash 50000)$ for updates $t = 1, 2, dots$, so the
-  first update already has a nonzero learning rate.
+- Learning-rate indexing: Carroll A.3 says the learning rate "increases linearly
+  from 0 to 0.003 over the first 50k steps and remains constant thereafter" but
+  not which update gets which value. icl steps a PyTorch scheduler after each
+  update, so update $t$ uses the value after $t - 1$ scheduler steps, and its
+  warmup (`OneCycleLR`) reaches the peak after $"warmup" - 1$ scheduler steps.
+  With that convention and Carroll's start at 0,
+  $eta_t = eta dot min(1, (t - 1) slash 49999)$: update 1 has learning rate 0
+  and update 50,000 is the first at 0.003. icl's own schedule (`OneCycleLR`, 50%
+  warmup from $eta slash (T slash 2 - 1)$, then linear decay) is not used, since
+  Carroll's differs.
 
 === Analysis and plots
 

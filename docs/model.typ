@@ -136,9 +136,9 @@ Developmental Landscape of In-Context Learning" (#link(
     [0.003],
     carroll,
     [],
-    [LR at update $t >= 1$ \ (linear warmup, then constant)],
-    $eta_t = eta min(1, t \/ 50"k")$,
-    carroll,
+    [LR at update $t >= 1$ \ (linear from 0, then constant)],
+    $eta_t = eta min(1, (t - 1) \/ (50"k" - 1))$,
+    [#carroll, #icl (indexing)],
 
     [],
     [Dropout],

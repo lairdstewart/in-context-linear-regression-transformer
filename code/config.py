@@ -55,6 +55,8 @@ class Config:
         for M in self.Ms:
             if not 1 <= M <= self.num_tasks_max:
                 raise ValueError(f"M={M} not in [1, {self.num_tasks_max}]")
+        if self.warmup_steps < 2:
+            raise ValueError("warmup_steps must be at least 2")
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> "Config":

@@ -16,7 +16,14 @@ def test_override_and_tuples() -> None:
 
 
 @pytest.mark.parametrize(
-    "bad", [{"stepz": 1}, {"Ms": []}, {"Ms": [0]}, {"Ms": [2**15 + 1]}]
+    "bad",
+    [
+        {"stepz": 1},
+        {"Ms": []},
+        {"Ms": [0]},
+        {"Ms": [2**15 + 1]},
+        {"warmup_steps": 1},
+    ],
 )
 def test_invalid_configs_rejected(bad: dict[str, Any]) -> None:
     with pytest.raises(ValueError):

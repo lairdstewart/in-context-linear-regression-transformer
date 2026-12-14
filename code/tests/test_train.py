@@ -27,9 +27,13 @@ def test_checkpoint_steps() -> None:
 
 def test_lr_schedule() -> None:
     cfg = Config()
-    assert calc_lr(1, cfg) == pytest.approx(cfg.lr / cfg.warmup_steps)
-    assert calc_lr(cfg.warmup_steps // 2, cfg) == pytest.approx(cfg.lr / 2)
-    assert calc_lr(cfg.warmup_steps, cfg) == cfg.lr
+    W = cfg.warmup_steps
+    assert calc_lr(1, cfg) == 0.0  # Carroll: "from 0"
+    assert calc_lr(2, cfg) == pytest.approx(cfg.lr / (W - 1))
+    assert calc_lr((W + 1) // 2, cfg) == pytest.approx(cfg.lr / 2, rel=1e-4)
+    assert calc_lr(W - 1, cfg) < cfg.lr
+    assert calc_lr(W, cfg) == cfg.lr  # peak after the first 50k updates
+    assert calc_lr(W + 1, cfg) == cfg.lr  # then constant
     assert calc_lr(cfg.steps, cfg) == cfg.lr
 
 
