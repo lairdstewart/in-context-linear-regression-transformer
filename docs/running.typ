@@ -1,0 +1,56 @@
+#import "defs.typ": *
+
+= Running
+
+All commands run from `code/`.
+
+== Setup
+
+On a new machine: `uv sync`, then `uv run pytest`.
+
+== Training
+
+Write a TOML file in `configs/` to set the values of `Config` in `config.py`.
+
+```sh
+uv run pytest                                               # tests, ~10 s
+uv run python run.py configs/smoke.toml                     # 2k steps, ~2 min
+caffeinate -i uv run python run.py configs/first-test.toml  # the real run
+```
+
+All $M$s in a config run in a queue, several at a time. `--workers auto` (the
+default) first benchmarks 1, 2, 4, ... parallel runs for \~1 min and picks the
+fastest; `--workers N` skips that.
+
+The device is picked automatically (CUDA, then MPS, then CPU); override with
+`--device`.
+
+If a run is interrupted, rerunning restarts from the last 1k-step save, so up to
+999 updates are redone (same data; a resumed smoke run matched an uninterrupted
+one bit for bit on MPS, though MPS doesn't guarantee that).
+
+Plot a run's training loss (raw and smoothed, log scale; works mid-run):
+
+```sh
+uv run python plot_loss.py runs/first-test/M64/loss.csv
+```
+
+== Evaluation
+
+Safe to run during training.
+
+```sh
+uv run python eval.py runs/first-test/M64          # one run
+uv run python eval.py runs/first-test              # every M*/ in a sweep
+uv run python plot_eval.py runs/first-test/M64
+uv run python plot_eval_sweep.py runs/first-test   # D(inf) for every M
+```
+
+== Trajectory PCA
+
+Safe to run during training.
+
+```sh
+uv run python pca.py runs/first-test            # [--fit all|log] [--v 4]
+uv run python plot_pca.py runs/first-test
+```

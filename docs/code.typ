@@ -2,7 +2,7 @@
 
 = Code architecture
 
-How to run things: `README.md`. All paths below are relative to `code/`.
+How to run things: see Running. All paths below are relative to `code/`.
 
 == Pipeline
 

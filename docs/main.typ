@@ -7,10 +7,12 @@
 #outline(depth: 2)
 
 #include "plan.typ"
+#include "history.typ"
 #include "notation.typ"
 #include "data.typ"
 #include "model.typ"
 #include "experiment.typ"
 #include "code.typ"
+#include "running.typ"
 #include "evaluation.typ"
 #include "pca.typ"
