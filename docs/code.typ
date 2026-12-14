@@ -14,8 +14,8 @@ How to run things: see Running. All paths below are relative to `code/`.
     run --> t2[\"train M=32\"]
     run --> t3[\"train M=...\"]
     t1 & t2 & t3 --> out[(\"runs/name/M*/\")]
-    out --> ev[\"eval.py, pca.py\"]
-    ev -->|eval.csv, preds, pca| out
+    out --> ev[\"eval.py, pca.py, llc.py\"]
+    ev -->|eval.csv, preds, pca, llc| out
     out --> pl[\"plot_*.py\"]",
   ),
   caption: [One config, one run per $M$ (in parallel), then post-hoc eval and
@@ -44,6 +44,8 @@ How to run things: see Running. All paths below are relative to `code/`.
     [`runs/<name>/M{M}/loss.csv`],
     [Eval losses, $tcrit(M)$],
     [`runs/<name>/M{M}/eval.csv`],
+    [LLC, SGLD loss traces],
+    [`runs/<name>/M{M}/llc/step-XXXXXX.npz`],
     [Predictions on $DD^((1))$],
     [`runs/<name>/M{M}/preds_1.npz`],
     [Trajectory PCA],
@@ -89,6 +91,8 @@ adding $M$s.
 - `train.py`: one run; `run.py`: all $M$s of a config in parallel
 - `eval.py`: checkpoints $->$ `eval.csv`
 - `pca.py`: checkpoints $->$ `preds_1.npz` $->$ `pca.npz`
-- `plot_eval.py`, `plot_loss.py`: plots for one run; `plot_eval_sweep.py`,
-  `plot_pca.py`: for a sweep
+- `llc.py`: final checkpoint $->$ `llc/step-XXXXXX.npz`; `sgld.py`: SGLD
+  optimizer (from timaeus-research/icl)
+- `plot_eval.py`, `plot_loss.py`, `plot_llc_trace.py`: plots for one run;
+  `plot_eval_sweep.py`, `plot_pca.py`: for a sweep
 - `tests/`: pytest suite

@@ -54,3 +54,14 @@ Safe to run during training.
 uv run python pca.py runs/first-test            # [--fit all|log] [--v 4]
 uv run python plot_pca.py runs/first-test
 ```
+
+== LLC
+
+Final checkpoint by default (`--step N` for another). About 32k SGLD steps per
+run, so use a GPU.
+
+```sh
+uv run python llc.py runs/first-test/M64        # one run
+uv run python llc.py runs/first-test            # every M*/ in a sweep
+uv run python plot_llc_trace.py runs/first-test/M64/llc/step-150000.npz
+```

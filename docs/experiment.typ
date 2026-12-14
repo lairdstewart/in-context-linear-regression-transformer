@@ -59,3 +59,9 @@ results are computed and plotted afterwards.
 - $tcrit(M)$ excludes step 0: Smoothing is in $log_10 ("step")$, which is
   undefined at 0. Carroll reports $tcrit(1) = 0$, so for $M = 1$ I report step 1
   instead.
+- LLC update: Carroll eq. 14 has no minus sign and uses $gamma slash 2$, which
+  contradicts the posterior of eq. 9 (likely a typo). I use Hoogland's update,
+  which samples that posterior (see Evaluation).
+- LLC data: Carroll doesn't say which data SGLD batches and $ell_n (w^*)$ use. I
+  follow Hoogland: fresh $q_M$ batches, and a fixed set of $2^17$ sequences.
+- LLC only on final checkpoints, not over training (Carroll App. G).

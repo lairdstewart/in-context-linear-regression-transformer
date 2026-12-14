@@ -51,3 +51,65 @@ $DD^((1))$ is in `eval.csv` but not plotted.
 `plot_eval_sweep.py`: smoothed and raw $DD^((infinity))$ loss vs. step for every
 $M$ in a sweep on one figure (Carroll Fig. 1a), colored by $M$ as in
 `plot_pca.py`, with a dot at each $tcrit(M)$.
+
+== Local learning coefficient (LLC)
+
+`code/llc.py`, on the final checkpoint of each run. Copies Carroll App. F; where
+Carroll is silent, copies Hoogland et al.'s code (timaeus-research/icl @
+5baf730, `src/icl/analysis/`). The SGLD optimizer (`code/sgld.py`) is
+Hoogland's.
+
+$
+  hat(lambda)(w^*) = n beta (EE_(w|w^*, gamma)[ell_n (w)] - ell_n (w^*)),
+  quad p(w) prop exp(-n beta ell_n (w) - gamma / 2 norm(w - w^*)^2)
+$
+
+$C$ chains start at $w^*$. Each step draws a fresh batch of $m$ sequences from
+$q_M$ and updates
+$
+  Delta w = -epsilon / 2 (n beta nabla ell_m (w) + gamma (w - w^*))
+  + sqrt(epsilon) thin Nrm(0, I).
+$
+The expectation is the mean batch loss over all chains and draws (the loss of
+each batch before its update). $ell_n (w^*)$ is the mean loss on a fixed set of
+$2^17$ sequences from $q_M$. Loss: MSE as in training.
+
+#figure(
+  spec(
+    (auto, auto, auto),
+    ("Symbol", "Value", "Source"),
+    [$C$],
+    [8 chains],
+    carroll,
+    [Burn-in, draws],
+    [2500, 1500 steps per chain],
+    carroll,
+    [$n beta$],
+    [30],
+    carroll,
+    [$epsilon$],
+    [$5 times 10^(-5)$],
+    carroll,
+    [$gamma$],
+    [0.01],
+    carroll,
+    [$m$],
+    [1024],
+    carroll,
+    [SGLD batches],
+    [fresh from $q_M$],
+    icl,
+    [$ell_n (w^*)$ set],
+    [$2^17$ sequences from $q_M$],
+    icl,
+  ),
+  caption: [LLC hyperparameters (`LLCConfig` in `llc.py`).],
+)
+
+Seeds: `LLCConfig.seed` mixed with 0 for the $ell_n (w^*)$ set, with $(1, c)$
+for chain $c$'s batches and $(2, c)$ for its noise.
+
+Output: `runs/<name>/M{M}/llc/step-XXXXXX.npz` with the LLC, per-chain LLCs,
+$ell_n (w^*)$ and every chain's loss trace (burn-in included).
+`plot_llc_trace.py` plots the traces with $ell_n (w^*)$ and the end of burn-in
+(Carroll Fig. F.2).

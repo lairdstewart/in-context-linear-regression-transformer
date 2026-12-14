@@ -8,7 +8,7 @@
 - [x] decide whether to use the full 2.5M parameter model or 172k model based on
   cost estimates $arrow$ full model, but only use 6 task diversities: 16, 24,
   32, 46, 64, 90. This brings the cost from \$80 down to \$20.
-- [ ] implement LLC calculation (mirror caroll as closely as possible)
+- [x] implement LLC calculation (mirror caroll as closely as possible)
 
 == Speed, once the GPU is known
 
