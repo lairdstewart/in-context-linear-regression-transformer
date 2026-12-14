@@ -14,8 +14,8 @@ How to run things: `README.md`. All paths below are relative to `code/`.
     run --> t2[\"train M=32\"]
     run --> t3[\"train M=...\"]
     t1 & t2 & t3 --> out[(\"runs/name/M*/\")]
-    out --> ev[\"eval.py\"]
-    ev -->|eval.csv| out
+    out --> ev[\"eval.py, pca.py\"]
+    ev -->|eval.csv, preds, pca| out
     out --> pl[\"plot_*.py\"]",
   ),
   caption: [One config, one run per $M$ (in parallel), then post-hoc eval and
@@ -44,6 +44,10 @@ How to run things: `README.md`. All paths below are relative to `code/`.
     [`runs/<name>/M{M}/loss.csv`],
     [Eval losses, $tcrit(M)$],
     [`runs/<name>/M{M}/eval.csv`],
+    [Predictions on $DD^((1))$],
+    [`runs/<name>/M{M}/preds_1.npz`],
+    [Trajectory PCA],
+    [`runs/<name>/pca.npz`],
     [Plots],
     [Not saved; shown on screen],
   ),
@@ -84,5 +88,7 @@ adding $M$s.
 - `model.py`: transformer + tokenization (from timaeus-research/icl)
 - `train.py`: one run; `run.py`: all $M$s of a config in parallel
 - `eval.py`: checkpoints $->$ `eval.csv`
-- `plot_eval.py`, `plot_loss.py`: plots for one run
+- `pca.py`: checkpoints $->$ `preds_1.npz` $->$ `pca.npz`
+- `plot_eval.py`, `plot_loss.py`: plots for one run; `plot_eval_sweep.py`,
+  `plot_pca.py`: for a sweep
 - `tests/`: pytest suite

@@ -35,10 +35,20 @@ uv run python plot_loss.py runs/first-test/M64/loss.csv
 
 # Eval
 
+Safe to run during training.
+
 ```sh
 uv run python eval.py runs/first-test/M64   # one run
 uv run python eval.py runs/first-test       # every M*/ in a sweep
 uv run python plot_eval.py runs/first-test/M64
+uv run python plot_eval_sweep.py runs/first-test  # D(inf) for every M
 ```
 
-What it computes: `../docs/evaluation.typ`.
+# Trajectory PCA
+
+Safe to run during training.
+
+```sh
+uv run python pca.py runs/first-test            # [--fit all|log] [--v 4]
+uv run python plot_pca.py runs/first-test
+```

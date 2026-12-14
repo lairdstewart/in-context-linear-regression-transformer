@@ -28,14 +28,17 @@ from config import Config
 from model import InContextRegressionTransformer, make_model
 
 
-def checkpoint_steps(cfg: Config) -> list[int]:
-    """Log-spaced steps (~cfg.log_ckpts_per_decade per decade), every
-    cfg.linear_ckpt_every steps, and 0 and T."""
+def log_checkpoint_steps(cfg: Config) -> list[int]:
+    """~cfg.log_ckpts_per_decade log-spaced steps per decade, from 1 to T."""
     T = cfg.steps
     n = round(cfg.log_ckpts_per_decade * math.log10(T)) + 1
-    log_steps = {math.floor(T ** (j / (n - 1))) for j in range(n)}
-    lin_steps = set(range(0, T + 1, cfg.linear_ckpt_every))
-    return sorted(log_steps | lin_steps | {0, T})
+    return sorted({math.floor(T ** (j / (n - 1))) for j in range(n)})
+
+
+def checkpoint_steps(cfg: Config) -> list[int]:
+    """Log-spaced steps, every cfg.linear_ckpt_every steps, and 0 and T."""
+    lin_steps = set(range(0, cfg.steps + 1, cfg.linear_ckpt_every))
+    return sorted(set(log_checkpoint_steps(cfg)) | lin_steps | {0, cfg.steps})
 
 
 def calc_lr(update: int, cfg: Config) -> float:

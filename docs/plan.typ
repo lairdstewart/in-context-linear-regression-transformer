@@ -7,10 +7,13 @@
 - [ ] run training pipeline for 3Ms with 172k model
 - [ ] research/decide on which gpu cloud provider to use for larger training
   runs
-- [ ] implement LLC analysis from carroll25
+- [ ] implement trajectory PCA analysis from carroll25. done ex-post from
+  training
+- [ ] test PCA locally
+- [ ] implement LLC SGLD complexity based estimate from carroll25. done ex-post
+  from training
 - [ ] test LLC analysis locally
 - [ ] implement "finetuning" idea where ... need to do more thinking exactly
   what this will look like
 - [ ] test that finetuning locally
-- [ ] run larger run + finetuning, store checkpoints
-- [ ] answer question: can I run the PCA/LLC locally? or will i need a gpu
+- [ ] run larger run (more Ms? larger model?) + finetuning, store checkpoints

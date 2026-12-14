@@ -48,4 +48,6 @@ $y$, as in Carroll Fig. 1a), each raw (faint) and smoothed ($sigma = 0.1$
 decade), with a dot at $tcrit(M)$ on the smoothed $DD^((infinity))$ curve.
 $DD^((1))$ is in `eval.csv` but not plotted.
 
-#todo[one figure with $DD^((infinity))$ loss for every $M$ (Carroll Fig. 1a).]
+`plot_eval_sweep.py`: smoothed and raw $DD^((infinity))$ loss vs. step for every
+$M$ in a sweep on one figure (Carroll Fig. 1a), colored by $M$ as in
+`plot_pca.py`, with a dot at each $tcrit(M)$.
