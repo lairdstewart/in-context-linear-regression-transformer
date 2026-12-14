@@ -1,1 +1,1 @@
-Documentation: `docs/main.typ` (compile to `docs/main.pdf`).
+Documentation in `docs/main.typ`
