@@ -2,9 +2,7 @@
 Agents: never edit this file!
 -->
 
-- Documentation is in ./docs/ written in Typst. A single main.typ file
-  `#includes` all other files for viewing convenience.
-- See @./docs/notation.typ for project-specific notation and language
+- Use human readable branch names
 - When writing documentation be brief and to the point. Don't add sections like
   "next steps" or "other considerations". Write only what is required.
 - Use type hints in Python. Use enough so that an LSP can provide information
@@ -17,3 +15,6 @@ Agents: never edit this file!
 - When finished, fetch and rebase onto `origin/main`, run tests, then push to
   main (never force-push). If the push is rejected, another agent has likely
   merged in the interim, so fetch, rebase, retest, and push again.
+- Before committing, find every place in the docs that describes the behavior
+  you changed, and update it in the same commit. Check that no statement, list
+  or table now contradicts the code
