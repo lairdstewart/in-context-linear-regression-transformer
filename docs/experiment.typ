@@ -39,8 +39,13 @@ the paper is ambiguous.
   per run for the 2.65M model. Carroll App. C.4 finds PCA on the full $C$
   similar to PCA on the log-spaced checkpoints alone.
 - Model size: 172k instead of 2.65M parameters (see Model).
-- Smoothing: $sigma = 0.1$ decade in $log_10 ("step")$, not Carroll's
-  $sigma = 20$ (unit not given). See Critical time.
+- Smoothing: $tcrit(M)$ is the step with the lowest $DD^((infinity))$ loss.
+  Before finding it, the loss curve is smoothed with a Gaussian kernel so that
+  noise doesn't decide the minimum. Carroll uses a standard deviation of 20 and
+  gives no unit (probably 20 checkpoints). I use 0.1 of a decade in
+  $log_10("step")$, which is the same width everywhere on the log-scale plots.
+  The two are about equal early in training; late in training, 20 of Carroll's
+  checkpoints span only $approx 2000$ steps, so mine is much wider there.
 - $tcrit(M)$ excludes step 0: Smoothing is in $log_10 ("step")$, which is
   undefined at 0. Carroll reports $tcrit(1) = 0$, so this changes $tcrit(1)$.
 - Learning rate at step 1: Carroll warms up "linearly from 0". I use
