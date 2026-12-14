@@ -14,6 +14,14 @@ primary 2.65M model.
 
 Unless otherwise specified, all settings use PyTorch defaults (version 2.15).
 
+In the Source columns below, "Carroll" is Carroll et al. 2025 and "icl" is
+Hoogland et al.'s code, #link(
+  "https://github.com/timaeus-research/icl",
+)[`timaeus-research/icl`] (commit `5baf730`), from Hoogland et al. 2024, "The
+Developmental Landscape of In-Context Learning" (#link(
+  "https://arxiv.org/abs/2402.02364",
+)[arXiv:2402.02364]).
+
 == Architecture
 
 #figure(
