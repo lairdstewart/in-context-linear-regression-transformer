@@ -176,11 +176,10 @@ Developmental Landscape of In-Context Learning" (#link(
   caption: [Training (same for both models).],
 )
 
-Learning-rate schedule: Carroll A.3 says the learning rate "increases linearly
-from 0 to 0.003 over the first 50k steps and remains constant thereafter" but
-not which update gets which value. I follow icl's indexing: icl steps a PyTorch
-scheduler after each update, so update $t$ uses the value after $t - 1$
-scheduler steps, and its warmup reaches the peak after $"warmup" - 1$ steps. So
-update 1 has learning rate 0 and update 50,000 is the first at 0.003. icl's own
-schedule (`OneCycleLR`, 50% warmup, then linear decay) differs from Carroll's
-and is not used.
+Learning-rate schedule: the shape is Carroll's (A.3): linear from 0 to 0.003
+over the first 50k steps, then constant. Carroll leaves one off-by-one detail
+open: whether the first update uses exactly 0, and whether 0.003 is first used
+at update 50,000 or 50,001. icl only fills in that detail, it doesn't override
+Carroll: in icl's convention the first update uses 0 and update 50,000 is the
+first at 0.003. (icl's own schedule, a 50% warmup followed by a linear decay, is
+not used.)
