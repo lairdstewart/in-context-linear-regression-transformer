@@ -7,7 +7,6 @@
 #outline(depth: 2)
 
 #include "plan.typ"
-#include "history.typ"
 #include "notation.typ"
 #include "data.typ"
 #include "model.typ"
@@ -16,3 +15,4 @@
 #include "running.typ"
 #include "evaluation.typ"
 #include "pca.typ"
+#include "history.typ"
