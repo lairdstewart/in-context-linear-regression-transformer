@@ -26,5 +26,7 @@
 #include "evaluation.typ"
 // Trajectory PCA method (features, joint PCA, plots)
 #include "pca.typ"
+// Fine-tuning extension: plan, setup and open questions
+#include "finetune.typ"
 // Course milestones in full: the proposal and the progress check
 #include "history.typ"
