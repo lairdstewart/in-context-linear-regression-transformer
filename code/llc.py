@@ -173,7 +173,7 @@ def llc_run(run: Path, step: int | None, lcfg: LLCConfig, device: str) -> None:
     model = make_model(cfg).to(device)
     ckpt = run / "checkpoints" / f"step-{step:06d}.pt"
     model.load_state_dict(torch.load(ckpt, map_location=device))
-    tasks = data.make_task_array(cfg)[:M]
+    tasks = data.training_tasks(cfg, M)
     res = estimate_llc(model, tasks, cfg, lcfg, device, verbose=True)
     out.parent.mkdir(exist_ok=True)
     np.savez(out, **res, config=json.dumps(asdict(lcfg)))  # type: ignore[arg-type]

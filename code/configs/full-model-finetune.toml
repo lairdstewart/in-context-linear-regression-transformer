@@ -1,0 +1,42 @@
+# Fine-tuning (docs/experiment.typ): start from the final checkpoint of each
+# full-model run and train on M new tasks with a fresh Adam and the same LR
+# schedule, until the losses plateau. Everything else as in full-model.toml.
+Ms = [16, 24, 32, 46, 64, 90]
+
+# Data
+d = 8
+k = 16
+sigma2 = 0.125
+num_tasks_max = 32768
+eval_size = 512
+
+# Model
+num_layers = 2
+num_heads = 4
+d_embed = 512
+d_mlp = 512
+
+# Training
+steps = 150000
+batch_size = 1024
+lr = 0.003
+warmup_steps = 50000
+betas = [0.9, 0.999]
+eps = 1e-8
+
+# Checkpoints (Carroll A.4): every 100 steps and N = 1000 log-spaced, |C| = 2203
+linear_ckpt_every = 100
+num_log_ckpts = 1000
+
+# Fine-tuning
+finetune_from = "full-model"
+seed_new_tasks = 5
+seed_train = 6 # batches independent of pre-training's (seed 3)
+
+# Plateau stopping: stop once mean training and D(inf) losses over the last
+# 10k steps are within 1% of the 10k steps before (checked from step 70k on),
+# at 300k steps at the latest. `steps` sets the log-spaced checkpoints, as in
+# pre-training.
+plateau_window = 10000
+plateau_tol = 0.01
+max_steps = 300000

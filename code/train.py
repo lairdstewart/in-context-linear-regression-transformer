@@ -6,11 +6,18 @@ Train the in-context regression model on q_M(S), one run per M in a config
 unfinished runs and skips finished ones. It refuses to resume a run whose
 config has changed.
 
+A fine-tuning config (cfg.finetune_from set) starts from the final weights of
+runs/<finetune_from>/M{M} instead of a fresh init and trains on M new tasks,
+with a fresh optimizer and the same LR schedule. With cfg.plateau_window set,
+a run stops once its losses plateau (see Config).
+
 Outputs in runs/<config name>/M{M}/:
     config.json                 the Config of this run (Ms = just this M)
     checkpoints/step-XXXXXX.pt  model state_dict after XXXXXX updates
-    latest.pt                   model + optimizer + step, for resuming
+    latest.pt                   model + optimizer + step (+ done), for resuming
     loss.csv                    step, lr, training loss (every update)
+    loss_inf.csv                step, D(inf) loss (every 100 updates; only
+                                with plateau stopping)
 """
 
 import dataclasses
@@ -20,6 +27,7 @@ from pathlib import Path
 from typing import Any
 
 import torch
+import numpy as np
 import torch.nn.functional as F
 from tqdm import tqdm
 
@@ -36,8 +44,9 @@ def log_checkpoint_steps(cfg: Config) -> list[int]:
 
 
 def checkpoint_steps(cfg: Config) -> list[int]:
-    """Log-spaced steps, every cfg.linear_ckpt_every steps, and 0 and T."""
-    lin_steps = set(range(0, cfg.steps + 1, cfg.linear_ckpt_every))
+    """Log-spaced steps, every cfg.linear_ckpt_every steps up to
+    cfg.last_step, and 0 and T."""
+    lin_steps = set(range(0, cfg.last_step + 1, cfg.linear_ckpt_every))
     return sorted(set(log_checkpoint_steps(cfg)) | lin_steps | {0, cfg.steps})
 
 
@@ -99,6 +108,39 @@ def default_device() -> str:
     return "cpu"
 
 
+INF_EVERY: int = 100  # D(inf) loss logging interval for plateau stopping
+
+
+def window_means(path: Path, col: int, t: int, w: int) -> tuple[float, float]:
+    """Mean of column `col` of a step-indexed CSV over steps (t-2w, t-w] and
+    (t-w, t]."""
+    a = np.loadtxt(path, delimiter=",", skiprows=1, ndmin=2)
+    step, y = a[:, 0], a[:, col]
+    prev = y[(step > t - 2 * w) & (step <= t - w)].mean()
+    last = y[(step > t - w) & (step <= t)].mean()
+    return float(prev), float(last)
+
+
+def plateaued(cfg: Config, out: Path, t: int) -> bool:
+    """Plateau stopping rule (see Config) at step t."""
+    w = cfg.plateau_window
+    if t % w or t < cfg.warmup_steps + 2 * w:
+        return False
+    for name, col in (("loss.csv", 2), ("loss_inf.csv", 1)):
+        prev, last = window_means(out / name, col, t, w)
+        if abs(last - prev) > cfg.plateau_tol * prev:
+            return False
+    return True
+
+
+def pretrained_weights(cfg: Config, M: int, out: Path) -> Path:
+    """Final checkpoint of the run a fine-tuning run starts from: the same M
+    in the sibling sweep runs/<cfg.finetune_from>."""
+    src = out.parent.parent / cfg.finetune_from / f"M{M}"
+    src_cfg = Config.load_json(src / "config.json")
+    return src / "checkpoints" / f"step-{src_cfg.last_step:06d}.pt"
+
+
 def truncate_loss_log(path: Path, last_step: int) -> None:
     """Drop rows after `last_step` (written after the last latest.pt save)."""
     if not path.exists():
@@ -110,17 +152,21 @@ def truncate_loss_log(path: Path, last_step: int) -> None:
     path.write_text("\n".join(kept) + "\n")
 
 
-def saved_step(out: Path) -> int | None:
-    """Step of the run's latest.pt, or None if there is none."""
+def load_latest(out: Path) -> dict[str, Any] | None:
     latest = out / "latest.pt"
     if not latest.exists():
         return None
-    return torch.load(latest, map_location="cpu")["step"]
+    return torch.load(latest, map_location="cpu")
+
+
+def state_finished(cfg: Config, state: dict[str, Any] | None) -> bool:
+    if state is None:
+        return False
+    return state.get("done", False) or state["step"] >= cfg.last_step
 
 
 def is_finished(cfg: Config, out: Path) -> bool:
-    step = saved_step(out)
-    return step is not None and step >= cfg.steps
+    return state_finished(cfg, load_latest(out))
 
 
 def train(
@@ -134,21 +180,24 @@ def train(
     """
     latest = out / "latest.pt"
     loss_path = out / "loss.csv"
+    inf_path = out / "loss_inf.csv"
     cfg_path = out / "config.json"
 
-    state: dict[str, Any] | None = None
-    if latest.exists():
+    # CPU first: load_state_dict moves Adam moments to the params' device
+    # but keeps step counters on CPU, as Adam expects.
+    state = load_latest(out)
+    if state is not None:
         if not Config.load_json(cfg_path).same_run_settings(cfg):
             raise SystemExit(f"config differs from {cfg_path}; not resuming")
-        # CPU first: load_state_dict moves Adam moments to the params' device
-        # but keeps step counters on CPU, as Adam expects.
-        state = torch.load(latest, map_location="cpu")
-        assert state is not None
-        if state["step"] >= cfg.steps:
+        if state_finished(cfg, state):
             tqdm.write(f"M={M}: already finished ({out})")
             return
 
-    tasks = data.make_task_array(cfg)[:M]  # T_M
+    tasks = data.training_tasks(cfg, M)
+    log_inf = cfg.plateau_window > 0
+    if log_inf:
+        inf_xs, inf_ys = data.make_eval_sets(cfg, M)["inf"]
+        inf_xs, inf_ys = inf_xs.to(device), inf_ys.to(device)
 
     model: InContextRegressionTransformer = make_model(cfg)
     model.to(device)
@@ -160,11 +209,19 @@ def train(
         optimizer.load_state_dict(state["optimizer"])
         start: int = state["step"]
         truncate_loss_log(loss_path, start)
+        if log_inf:
+            truncate_loss_log(inf_path, start)
         tqdm.write(f"M={M}: resuming from step {start} ({out})")
     else:
+        if cfg.finetune_from:
+            init = pretrained_weights(cfg, M, out)
+            model.load_state_dict(torch.load(init, map_location="cpu"))
+            tqdm.write(f"M={M}: fine-tuning from {init}")
         (out / "checkpoints").mkdir(parents=True, exist_ok=True)
         dataclasses.replace(cfg, Ms=(M,)).save_json(cfg_path)  # this run only
         loss_path.write_text("step,lr,loss\n")
+        if log_inf:
+            inf_path.write_text("step,loss_inf\n")
         start = 0
         save_weights(model, out, 0)
         tqdm.write(f"M={M}: starting ({out})")
@@ -185,7 +242,7 @@ def train(
         return losses[-1]
 
     bar = tqdm(
-        total=cfg.steps,
+        total=cfg.last_step,
         initial=start,
         desc=f"M={M}",
         position=bar_position,
@@ -193,27 +250,38 @@ def train(
         dynamic_ncols=True,
     )
     last: float | None = None
-    for t in range(start + 1, cfg.steps + 1):
+    for t in range(start + 1, cfg.last_step + 1):
         xs, ys = data.train_batch(tasks, t, cfg)
         lr = calc_lr(t, cfg)
         loss = train_step(model, optimizer, xs.to(device), ys.to(device), lr)
 
         pending.append((t, lr, loss))
-        if t % 100 == 0 or t == cfg.steps:
+        if t % 100 == 0 or t == cfg.last_step:
             last = flush()
             bar.set_postfix(loss=f"{last:.4f}", lr=f"{lr:.2e}")
+        if log_inf and t % INF_EVERY == 0:
+            with torch.no_grad():
+                loss_inf = F.mse_loss(model(inf_xs, inf_ys), inf_ys).item()
+            with inf_path.open("a") as f:
+                f.write(f"{t},{loss_inf:.8g}\n")
         if t in ckpts:
             save_weights(model, out, t)
-        if t % cfg.resume_every == 0 or t == cfg.steps:
+        if t % cfg.resume_every == 0 or t == cfg.last_step:
             flush()
+            done = t == cfg.last_step or (log_inf and plateaued(cfg, out, t))
+            if done and t not in ckpts:
+                save_weights(model, out, t)
             atomic_save(
                 {
                     "model": cpu_state_dict(model),
                     "optimizer": optimizer.state_dict(),
                     "step": t,
+                    "done": done,
                 },
                 latest,
             )
+            if done:
+                break
         bar.update(1)
     bar.close()
-    tqdm.write(f"M={M}: finished, final loss {last:.4f} ({out})")
+    tqdm.write(f"M={M}: finished at step {t}, final loss {last:.4f} ({out})")

@@ -50,6 +50,21 @@ class Config:
     linear_ckpt_every: int = 1000
     resume_every: int = 1000  # how often latest.pt is overwritten
 
+    # Fine-tuning (off when finetune_from is ""): start from the final
+    # checkpoint of runs/<finetune_from>/M{M} and train on M new tasks.
+    finetune_from: str = ""
+    seed_new_tasks: int = 5  # master array of new tasks
+
+    # Plateau stopping (off when plateau_window is 0): from step
+    # warmup_steps + 2 * plateau_window on, every plateau_window steps, stop
+    # once the mean training loss and the mean D(inf) loss over the last
+    # window are both within plateau_tol (relative) of the window before.
+    # Stop at max_steps regardless. `steps` then only sets the log-spaced
+    # checkpoints.
+    plateau_window: int = 0
+    plateau_tol: float = 0.01
+    max_steps: int = 0
+
     def __post_init__(self) -> None:
         if not self.Ms:
             raise ValueError("Ms is empty")
@@ -60,6 +75,20 @@ class Config:
             raise ValueError("warmup_steps must be at least 2")
         if self.num_log_ckpts < 2:
             raise ValueError("num_log_ckpts must be at least 2")
+        if self.plateau_window:
+            if self.plateau_window % self.resume_every:
+                raise ValueError(
+                    "plateau_window must be a multiple of resume_every"
+                )
+            if self.plateau_window % 100:
+                raise ValueError("plateau_window must be a multiple of 100")
+            if self.max_steps < self.steps:
+                raise ValueError("max_steps must be at least steps")
+
+    @property
+    def last_step(self) -> int:
+        """The step at which training stops at the latest."""
+        return self.max_steps if self.plateau_window else self.steps
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> "Config":

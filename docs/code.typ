@@ -42,6 +42,8 @@ How to run things: see Running. All paths below are relative to `code/`.
     [`runs/<name>/M{M}/latest.pt`],
     [Training loss],
     [`runs/<name>/M{M}/loss.csv`],
+    [$DD^((infinity))$ loss logged in training (plateau stopping only)],
+    [`runs/<name>/M{M}/loss_inf.csv`],
     [Eval losses, $tcrit(M)$],
     [`runs/<name>/M{M}/eval.csv`],
     [LLC, SGLD loss traces],

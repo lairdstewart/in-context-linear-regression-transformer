@@ -41,3 +41,21 @@ def test_run_dirs(tiny_cfg: Config, tmp_path: Path) -> None:
         tiny_cfg.save_json(tmp_path / f"M{M}" / "config.json")
     assert eval_mod.run_dirs(tmp_path) == [tmp_path / "M4", tmp_path / "M8"]
     assert eval_mod.run_dirs(tmp_path / "M4") == [tmp_path / "M4"]
+
+
+def test_eval_finetune_run(tiny_cfg: Config, tmp_path: Path) -> None:
+    import dataclasses
+
+    train(tiny_cfg, 4, tmp_path / "pre" / "M4", "cpu")
+    cfg = dataclasses.replace(tiny_cfg, finetune_from="pre")
+    out = tmp_path / "ft" / "M4"
+    train(cfg, 4, out, "cpu")
+    eval_mod.eval_run(out)
+    lines = (out / "eval.csv").read_text().splitlines()
+    assert lines[0] == "step,loss_1,loss_M,loss_inf,loss_M_new,is_tcrit"
+    assert all(len(l.split(",")) == 6 for l in lines)
+    pre = tmp_path / "pre" / "M4"
+    eval_mod.eval_run(pre)
+    # Fine-tuning step 0 is the pre-training final checkpoint, on the same sets.
+    last = (pre / "eval.csv").read_text().splitlines()[-1].split(",")[1:4]
+    assert lines[1].split(",")[1:4] == last

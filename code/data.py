@@ -58,6 +58,21 @@ def make_task_array(cfg: Config) -> torch.Tensor:
     return sample_task_array(gen, cfg.num_tasks_max, cfg.d)
 
 
+def make_new_task_array(cfg: Config) -> torch.Tensor:
+    """Master array of the new tasks used for fine-tuning (same law as
+    make_task_array, independent seed)."""
+    gen = make_generator(cfg.seed_new_tasks)
+    return sample_task_array(gen, cfg.num_tasks_max, cfg.d)
+
+
+def training_tasks(cfg: Config, M: int) -> torch.Tensor:
+    """The M tasks a run trains on: the first M rows of the new task array
+    when fine-tuning, else of the master task array (T_M)."""
+    if cfg.finetune_from:
+        return make_new_task_array(cfg)[:M]
+    return make_task_array(cfg)[:M]
+
+
 def train_batch(
     tasks: torch.Tensor | None, step: int, cfg: Config
 ) -> tuple[torch.Tensor, torch.Tensor]:
@@ -89,11 +104,19 @@ def make_eval_set(
 def make_eval_sets(
     cfg: Config, M: int
 ) -> dict[str, tuple[torch.Tensor, torch.Tensor]]:
-    """{"1": D(1), "M": D(M), "inf": D(inf)} as (xs, ys)."""
+    """{"1": D(1), "M": D(M), "inf": D(inf)} as (xs, ys).
+
+    D(1) and D(M) use the master task array, so a fine-tuning run is scored
+    on the same sets as its pre-training run. Fine-tuning runs also get
+    "M_new": D(M) on the new tasks, with the same xs and noise as D(M).
+    """
     tasks = make_task_array(cfg)
     sets = {
         "1": make_eval_set(cfg, tasks[:1], 1),
         "M": make_eval_set(cfg, tasks[:M], M),
         "inf": make_eval_set(cfg, None, 0),
     }
+    if cfg.finetune_from:
+        new = make_new_task_array(cfg)[:M]
+        sets["M_new"] = make_eval_set(cfg, new, M)
     return {name: (xs, ys) for name, (xs, ys, _) in sets.items()}

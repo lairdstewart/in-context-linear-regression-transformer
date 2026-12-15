@@ -156,3 +156,56 @@ def test_sweep_resumes_after_a_lost_run(
     assert all(
         train_mod.is_finished(tiny_cfg, tmp_path / f"M{M}") for M in (4, 8)
     )
+
+
+def finetune_cfg(tiny_cfg: Config, **kw: object) -> Config:
+    return dataclasses.replace(
+        tiny_cfg, finetune_from="pre", seed_train=6, **kw  # type: ignore[arg-type]
+    )
+
+
+def test_finetune_starts_from_pretrained(
+    tiny_cfg: Config, tmp_path: Path
+) -> None:
+    train(tiny_cfg, 4, tmp_path / "pre" / "M4", "cpu")
+    cfg = finetune_cfg(tiny_cfg)
+    train(cfg, 4, tmp_path / "ft" / "M4", "cpu")
+    final = torch.load(
+        tmp_path
+        / "pre"
+        / "M4"
+        / "checkpoints"
+        / f"step-{tiny_cfg.steps:06d}.pt"
+    )
+    start = torch.load(
+        tmp_path / "ft" / "M4" / "checkpoints" / "step-000000.pt"
+    )
+    assert all(torch.equal(final[k], start[k]) for k in final)
+    new = data.training_tasks(cfg, 4)
+    assert new.shape == (4, cfg.d)
+    assert not torch.equal(new, data.training_tasks(tiny_cfg, 4))
+
+
+def test_plateau_stopping(tiny_cfg: Config, tmp_path: Path) -> None:
+    train(tiny_cfg, 4, tmp_path / "pre" / "M4", "cpu")
+    # A huge tolerance stops at the first check: warmup + 2 windows.
+    cfg = finetune_cfg(
+        tiny_cfg,
+        plateau_window=100,
+        plateau_tol=10.0,
+        max_steps=1000,
+        resume_every=100,
+        warmup_steps=10,
+        steps=100,
+    )
+    out = tmp_path / "ft" / "M4"
+    train(cfg, 4, out, "cpu")
+    assert torch.load(out / "latest.pt")["step"] == 300
+    assert train_mod.is_finished(cfg, out)
+    assert (out / "loss_inf.csv").read_text().count("\n") == 1 + 3
+    assert (out / "checkpoints" / "step-000300.pt").exists()
+    # A zero tolerance never stops before max_steps.
+    cfg0 = dataclasses.replace(cfg, plateau_tol=0.0, max_steps=400)
+    out0 = tmp_path / "ft0" / "M4"
+    train(cfg0, 4, out0, "cpu")
+    assert torch.load(out0 / "latest.pt")["step"] == 400

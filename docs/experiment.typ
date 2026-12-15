@@ -51,6 +51,29 @@ This puts fine-tuning milestones on the same time axis as pre-training
 milestones. We evaluate each checkpoint on $DD^((infinity))$, on $DD^((M))$ for
 both the original and the new tasks, and on $DD^((1))$.
 
+== Fine-tuning runs
+
+`configs/full-model-finetune.toml` implements the plan above. It equals
+`configs/full-model.toml` except for the following.
+
+- Starting weights: the step-150k checkpoint of the same $M$ in `full-model`.
+  Fine-tuning step 0 is that checkpoint.
+- New tasks: the first $M$ rows of a second task array, drawn like the first
+  from $Nrm(0, I_D)$ but with its own seed (`seed_new_tasks`). Training batches
+  also use a new seed, so they share no randomness with pre-training.
+- Stopping rule: every 10k steps, starting at step 70k, compare the mean
+  training loss over the last 10k steps with the mean over the 10k steps before,
+  and do the same for the $DD^((infinity))$ loss, which is logged every 100
+  steps during training. Training stops once both have changed by less than 1%.
+  Step 70k is the first point where both windows fall after the 50k warmup,
+  since the learning rate is still rising during warmup. Training stops at 300k
+  steps (twice pre-training) regardless, which bounds the cost.
+
+The stopping rule is fixed before seeing any fine-tuning results so that it
+cannot be tuned to them. For reference, pre-training's $DD^((infinity))$ loss
+still drifts by about 1% per 25k steps late in training, so the 1% tolerance
+over 10k steps reads that drift as a plateau.
+
 == Differences from Carroll et al.
 
 Intentional differences from Carroll et al. (2025) and the choices made where

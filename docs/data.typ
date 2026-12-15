@@ -82,6 +82,11 @@ Three fixed sets of 512 sequences each, rebuilt from (`seed_eval`, key):
   caption: [Eval sets.],
 )
 
+Fine-tuning runs add a fourth set, $DD^((M))$ on the $M$ new tasks (see
+Experimental setup), with key $M$, so it shares inputs and noise with $DD^((M))$
+and differs only in the tasks. Their $DD^((1))$ and $DD^((M))$ are the
+pre-training sets, so the two runs are scored on the same data.
+
 $DD^((1))$ and $DD^((M))$ use the training tasks themselves (rows of the same
 task array, from `seed_tasks`). Only the sequences are new: inputs, noise, and
 which task each sequence gets come from `seed_eval`, not `seed_train`.
@@ -102,6 +107,11 @@ independent streams.
     [Task array],
     [`seed_tasks`],
     [$2^15 times D$ (1 MB). $TT_M$ = first $M$ rows, which gives the nesting.],
+
+    [New task array],
+    [`seed_new_tasks`],
+    [Fine-tuning only. Same shape and law; the run trains on its first $M$
+      rows.],
 
     [Training batch $t$],
     [(`seed_train`, $t$)],

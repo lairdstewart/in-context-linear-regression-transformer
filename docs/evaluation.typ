@@ -5,6 +5,8 @@
 Post hoc, from saved checkpoints; training is untouched (`code/eval.py`). Eval
 sets: @eval-sets.
 
+Fine-tuning runs add a `loss_M_new` column, $DD^((M))$ on the new tasks.
+
 == Loss
 
 Same as training: MSE, mean over sequences and all $K$ positions. Model on CPU,

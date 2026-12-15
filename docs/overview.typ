@@ -27,8 +27,8 @@ The Proposal chapter at the end is the best short introduction; read it next.
 As of 2026-12-15 the goal is to replicate Carroll et al. 2025 faithfully.
 Carroll is the primary source; where Carroll is silent, Hoogland et al.'s code
 (`timaeus-research/icl`) is the secondary source. Differences from Carroll are
-listed in Experimental setup. The fine-tuning extension is planned (see
-Experimental setup) but not implemented.
+listed in Experimental setup. The fine-tuning runs (see Experimental setup) were
+launched on Modal on 2026-12-15.
 
 How this differs from the proposal:
 
@@ -44,8 +44,8 @@ How this differs from the proposal:
 
 - Done: training pipeline, evaluation and trajectory PCA, tested with the 172k
   model on a laptop (see the Progress check chapter); LLC estimation.
-- Running: the 2.65M model (`configs/full-model.toml`) for the 6 values of $M$
-  on Modal, one L40S each, launched 2026-12-15, saving Carroll's 2203
-  checkpoints per run to the Volume `icl-runs`.
-- Next target: Carroll Fig. 1 top left, the $DD^((infinity))$ loss over training
-  for every $M$ (`plot_eval_sweep.py`).
+- Done: the 2.65M model (`configs/full-model.toml`) for the 6 values of $M$,
+  with Carroll's 2203 checkpoints per run on the Volume `icl-runs`, and Carroll
+  Fig. 1 top left (see Evaluation).
+- Running: fine-tuning from those runs (`configs/full-model-finetune.toml`), one
+  L40S per $M$, launched 2026-12-15.

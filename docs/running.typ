@@ -46,6 +46,10 @@ modal run modal_app.py::sweep --config configs/full-model.toml
 modal run modal_app.py::download --config configs/full-model.toml  # eval.csv
 ```
 
+Fine-tuning reads the `full-model` checkpoints from the Volume, so it runs the
+same way with `--config configs/full-model-finetune.toml`. Locally, `run.py`
+looks for them in `runs/full-model/`.
+
 `download` copies each run's `config.json` and `eval.csv` to `runs/<name>/`;
 checkpoints stay on the Volume.
 

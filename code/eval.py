@@ -3,7 +3,9 @@
 Usage: uv run python eval.py runs/<name>/M64   (one run)
        uv run python eval.py runs/<name>       (every M*/ in a sweep)
 
-Writes <run>/eval.csv: step,loss_1,loss_M,loss_inf,is_tcrit. Rerun-safe: only
+Writes <run>/eval.csv: step,loss_1,loss_M,loss_inf,is_tcrit, with a loss_M_new
+column (D(M) on the new tasks) before is_tcrit for fine-tuning runs. Rerun-safe:
+only
 checkpoints missing from eval.csv are evaluated, so it can be run mid-training
 to catch up. The file is rewritten every time because t_crit (the step
 minimizing smoothed loss_inf) can move as checkpoints arrive.
@@ -23,8 +25,13 @@ from model import make_model
 
 SMOOTH_SIGMA: float = 0.1  # Gaussian width in decades of log10(step)
 COLS: tuple[str, ...] = ("loss_1", "loss_M", "loss_inf")
+FINETUNE_COLS: tuple[str, ...] = COLS + ("loss_M_new",)
 
-Row = tuple[float, float, float]  # loss_1, loss_M, loss_inf
+Row = tuple[float, ...]  # one loss per column, loss_inf third
+
+
+def columns(cfg: Config) -> tuple[str, ...]:
+    return FINETUNE_COLS if cfg.finetune_from else COLS
 
 
 def smooth(steps: np.ndarray, y: np.ndarray, sigma=SMOOTH_SIGMA) -> np.ndarray:
@@ -52,16 +59,18 @@ def read_eval_csv(path: Path) -> dict[int, Row]:
         return {}
     rows: dict[int, Row] = {}
     for line in path.read_text().splitlines()[1:]:
-        step, l1, lM, linf, _ = line.split(",")
-        rows[int(step)] = (float(l1), float(lM), float(linf))
+        step, *losses, _ = line.split(",")
+        rows[int(step)] = tuple(float(l) for l in losses)
     return rows
 
 
-def write_eval_csv(path: Path, rows: dict[int, Row]) -> int | None:
+def write_eval_csv(
+    path: Path, rows: dict[int, Row], cols: tuple[str, ...] = COLS
+) -> int | None:
     """Write rows sorted by step with the is_tcrit column. Returns t_crit."""
     steps = np.array(sorted(rows))
     tc = t_crit(steps, np.array([rows[s][2] for s in steps]))
-    lines = ["step," + ",".join(COLS) + ",is_tcrit"]
+    lines = ["step," + ",".join(cols) + ",is_tcrit"]
     for s in steps:
         losses = ",".join(f"{l:.8g}" for l in rows[s])
         lines.append(f"{s},{losses},{int(s == tc)}")
@@ -72,6 +81,7 @@ def write_eval_csv(path: Path, rows: dict[int, Row]) -> int | None:
 def eval_run(run: Path) -> None:
     cfg = Config.load_json(run / "config.json")
     M = cfg.Ms[0]
+    cols = columns(cfg)
     csv = run / "eval.csv"
     rows = read_eval_csv(csv)
     todo = [
@@ -81,16 +91,15 @@ def eval_run(run: Path) -> None:
     ]
     if todo:
         sets = data.make_eval_sets(cfg, M)
+        order = [sets[c.removeprefix("loss_")] for c in cols]
         model = make_model(cfg).eval()  # CPU: reproducible, fast enough
         for p in tqdm(todo, desc=f"M={M}", dynamic_ncols=True):
             model.load_state_dict(torch.load(p, map_location="cpu"))
             with torch.no_grad():  # same loss as training
-                losses = [
-                    F.mse_loss(model(xs, ys), ys).item()
-                    for xs, ys in (sets["1"], sets["M"], sets["inf"])
-                ]
-            rows[ckpt_step(p)] = (losses[0], losses[1], losses[2])
-    tc = write_eval_csv(csv, rows)
+                rows[ckpt_step(p)] = tuple(
+                    F.mse_loss(model(xs, ys), ys).item() for xs, ys in order
+                )
+    tc = write_eval_csv(csv, rows, cols)
     print(f"M={M}: {len(todo)} new, {len(rows)} total, t_crit={tc} ({csv})")
 
 
