@@ -8,9 +8,9 @@ $epsilon$, gradient clipping, and precision) I assume these are taken from
 Hoogland et al.'s code.
 
 The main runs (`configs/full-model.toml`) use Carroll's primary 2.65M model
-(2,654,217 parameters). Early tests used the 172k model, one of the three smaller
-models in Carroll App. I, because it keeps the number of heads and only changes
-the width.
+(2,654,217 parameters). Early tests used the 172k model, one of the three
+smaller models in Carroll App. I, because it keeps the number of heads and only
+changes the width.
 
 Unless otherwise specified, all settings use PyTorch defaults (version 2.15).
 

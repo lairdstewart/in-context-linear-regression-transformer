@@ -17,11 +17,11 @@ I store the full weights $w^M_t$ at each checkpoint step $t in C$, and all seeds
 are fixed, so all analysis is decoupled from training.
 
 $C = C_"linear" union C_"log"$ with $C_"linear" = {0, Delta, 2 Delta, ..., T}$
-and $C_"log" = {floor(T^(j slash (N-1))) : j = 0, ..., N-1}$ (Carroll A.4).
-The main runs use Carroll's $Delta = 100$ and $N = 1000$, so $|C| = 2203$. One
-2.65M checkpoint is 10.6 MB (float32 weights), $approx 23$ GB per run, kept on
-the Modal Volume `icl-runs`. The 172k test runs used $Delta = 1000$ and
-$N = 260$, $|C| = 363$.
+and $C_"log" = {floor(T^(j slash (N-1))) : j = 0, ..., N-1}$ (Carroll A.4). The
+main runs use Carroll's $Delta = 100$ and $N = 1000$, so $|C| = 2203$. One 2.65M
+checkpoint is 10.6 MB (float32 weights), $approx 23$ GB per run, kept on the
+Modal Volume `icl-runs`. The 172k test runs used $Delta = 1000$ and $N = 260$,
+$|C| = 363$.
 
 == Differences from Carroll et al.
 

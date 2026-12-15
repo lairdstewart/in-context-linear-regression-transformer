@@ -45,8 +45,8 @@ modal run --detach modal_app.py::sweep --config configs/full-model.toml
 modal run modal_app.py::download --config configs/full-model.toml  # eval.csv
 ```
 
-`download` copies each run's `config.json` and `eval.csv` to
-`runs/<name>/`; checkpoints stay on the Volume.
+`download` copies each run's `config.json` and `eval.csv` to `runs/<name>/`;
+checkpoints stay on the Volume.
 
 == Evaluation
 
