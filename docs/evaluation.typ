@@ -113,3 +113,31 @@ Output: `runs/<name>/M{M}/llc/step-XXXXXX.npz` with the LLC, per-chain LLCs,
 $ell_n (w^*)$ and every chain's loss trace (burn-in included).
 `plot_llc_trace.py` plots the traces with $ell_n (w^*)$ and the end of burn-in
 (Carroll Fig. F.2).
+
+== Results: full model
+
+`configs/full-model.toml`: 2.65M model, $M = 16, 24, 32, 46, 64, 90$, all 2203
+checkpoints per run (trained 2026-12-15 on Modal).
+
+#figure(
+  image("figures/full-model-dinf.png", width: 100%),
+  caption: [$DD^((infinity))$ loss vs. step, raw (faint) and smoothed, with
+    $tcrit(M)$. Compare Carroll Fig. 1 (top left).],
+)
+
+#figure(
+  table(
+    columns: 7,
+    [$M$], [16], [24], [32], [46], [64], [90],
+    [$tcrit(M)$, ours], [2.25k], [2.66k], [3.03k], [4.39k], [5.44k], [10.60k],
+    [$tcrit(M)$, Carroll],
+    [2.57k],
+    [3.03k],
+    [3.18k],
+    [3.30k],
+    [9.20k],
+    [12.54k],
+  ),
+  caption: [Critical times. Carroll's are from their App. B.2 table; they use a
+    different smoothing kernel (see above).],
+)
