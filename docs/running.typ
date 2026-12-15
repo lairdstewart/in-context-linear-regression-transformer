@@ -41,7 +41,8 @@ One L40S per $M$, then `eval.py` per $M$ on CPU; runs live on the Modal Volume
 `icl-runs`. Needs `pip install 'modal[api-proxy-support]'` behind a proxy.
 
 ```sh
-modal run --detach modal_app.py::sweep --config configs/full-model.toml
+modal deploy modal_app.py      # after every code change
+modal run modal_app.py::sweep --config configs/full-model.toml
 modal run modal_app.py::download --config configs/full-model.toml  # eval.csv
 ```
 

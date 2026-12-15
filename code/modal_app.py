@@ -1,11 +1,15 @@
 """
 Train and evaluate a config on Modal: one GPU per M, then eval.py per M on CPU.
 
-    modal run --detach modal_app.py::sweep --config configs/full-model.toml
+    modal deploy modal_app.py
+    modal run modal_app.py::sweep --config configs/full-model.toml
     modal run modal_app.py::download --config configs/full-model.toml
 
 Runs live on the Modal Volume `icl-runs` at <config name>/M{M}/, laid out as
-in train.py. `sweep` runs remotely, so it survives the local client exiting.
+in train.py. `sweep` starts run_sweep on the deployed app and returns, so the
+sweep doesn't depend on the local client (a `modal run --detach` sweep
+stopped after training, before eval). Rerunning it skips finished training and
+evaluates only missing checkpoints.
 A preempted training run is retried and resumes from its latest.pt.
 `download` copies config.json and eval.csv of every run to
 runs/<config name>/.
@@ -111,7 +115,8 @@ def run_sweep(config: str) -> None:
 
 @app.local_entrypoint()
 def sweep(config: str) -> None:
-    run_sweep.remote(config)
+    call = modal.Function.from_name(app.name, "run_sweep").spawn(config)
+    print(f"started {call.object_id}; follow with `modal app logs {app.name}`")
 
 
 @app.function(image=image, volumes={RUNS: volume})
