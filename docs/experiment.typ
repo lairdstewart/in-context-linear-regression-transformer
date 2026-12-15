@@ -25,27 +25,31 @@ $|C| = 363$.
 
 == Fine-tuning
 
-Planned, not yet implemented. Each pre-trained model ends up memorizing its $M$
-training tasks. Fine-tuning asks whether the model returns to ridge regression
-before it memorizes a new set of tasks, or goes straight to memorizing them, and
-how long each transition takes compared with the same transition in
-pre-training.
+*Question.* A model trained at intermediate task diversity $M$ first learns
+ridge regression and later switches to memorizing its $M$ tasks. If we then
+train it on $M$ tasks it has never seen, does it return to ridge regression
+before memorizing the new tasks, or does it go straight to memorization? And how
+long do these transitions take compared with the same transitions during
+pre-training?
 
-Starting from the final checkpoint (step 150,000) of each main run, training
-continues on $M$ new tasks $TT'_M$, sampled from $Nrm(0, I_D)$ like the original
-ones. Because the tasks are continuous Gaussian draws, they almost surely differ
-from the original tasks. The task count stays $M$ rather than $N < M$, so the
-fine-tuning data is as diverse as the pre-training data. Adam and the
-learning-rate schedule are both reset, so the run starts like pre-training, with
-a fresh optimizer and the 50k-step warmup to 0.003. This mirrors fine-tuning in
-practice. All three choices make fine-tuning an apples-to-apples comparison with
-pre-training, so that differences in when the developmental milestones occur
-come from the starting weights alone.
+*Setup.* For each of the six runs, we take the final checkpoint and continue
+training on $M$ freshly sampled tasks, keeping the task count the same as in
+pre-training. We reset the Adam optimizer and rerun the pre-training
+learning-rate schedule from the start. These three choices make the fine-tuning
+run match pre-training in everything except the starting weights, so the
+existing pre-training run serves as an apples-to-apples baseline for the timing
+of each developmental milestone. Resetting the optimizer and the learning rate
+also mirrors how fine-tuning is done in practice.
 
-Training continues until the training loss or the $DD^((infinity))$ loss stops
-changing appreciably. Checkpoints use the same schedule as pre-training, and
-evaluation uses $DD^((infinity))$ (so the $DD^((infinity))$ loss plot can be
-continued past pre-training) and $DD^((M))$ on the new tasks.
+*Length.* Training continues until the loss stops changing appreciably, measured
+on either the training loss or the $DD^((infinity))$ loss.
+
+*Measurements.* We save checkpoints on the same schedule as pre-training,
+counted from the first fine-tuning step: every 100 steps plus log-spaced steps,
+restarting at step 0 rather than continuing from the pre-training step count.
+This puts fine-tuning milestones on the same time axis as pre-training
+milestones. We evaluate each checkpoint on $DD^((infinity))$, on $DD^((M))$ for
+both the original and the new tasks, and on $DD^((1))$.
 
 == Differences from Carroll et al.
 
