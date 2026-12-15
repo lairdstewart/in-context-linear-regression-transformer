@@ -116,6 +116,34 @@ $ell_n (w^*)$ and every chain's loss trace (burn-in included).
 `plot_llc_trace.py` plots the traces with $ell_n (w^*)$ and the end of burn-in
 (Carroll Fig. F.2).
 
+== LLC over pre-training
+
+For each of the six $M$ values, we plot the LLC over pre-training. The LLC gives
+a more direct view of the ridge-to-memorization transition than the rise and
+fall of the $DD^((infinity))$ loss.
+
+For each $M$, we use 30 checkpoints log-spaced from step 100 to step 150k,
+taking the nearest saved checkpoint to each target step. That makes 180 LLC
+estimates in total.
+
+The LLC estimate depends on the SGLD settings, so every estimate must use the
+same settings to be comparable across time and across $M$. We pick those
+settings once, with a grid sweep over step size $epsilon$ and $n beta$ on pilot
+checkpoints taken early, mid and late in training for several $M$ values. We
+choose the setting whose loss traces rise and then plateau cleanly, with the
+chains in agreement, on all pilots. Everything else stays as in Carroll App.
+F.3.
+
+We estimate the LLC at all 180 checkpoints with that one setting, and save every
+loss trace so any point can be checked afterward.
+
+The plot shows LLC against training step on a log x-axis, one curve per $M$,
+colored the same way as the existing $DD^((infinity))$ figure, with each $M$'s
+critical time marked.
+
+The estimated cost is about \$15 to \$20 for the main run, plus the calibration
+sweep.
+
 == Results: full model
 
 `configs/full-model.toml`: 2.65M model, $M = 16, 24, 32, 46, 64, 90$, all 2203
