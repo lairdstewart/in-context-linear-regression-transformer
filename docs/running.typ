@@ -35,6 +35,19 @@ Plot a run's training loss (raw and smoothed, log scale; works mid-run):
 uv run python plot_loss.py runs/first-test/M64/loss.csv
 ```
 
+== On Modal
+
+One L40S per $M$, then `eval.py` per $M$ on CPU; runs live on the Modal Volume
+`icl-runs`. Needs `pip install 'modal[api-proxy-support]'` behind a proxy.
+
+```sh
+modal run --detach modal_app.py::sweep --config configs/full-model.toml
+modal run modal_app.py::download --config configs/full-model.toml  # eval.csv
+```
+
+`download` copies each run's `config.json` and `eval.csv` to
+`runs/<name>/`; checkpoints stay on the Volume.
+
 == Evaluation
 
 Safe to run during training.
@@ -43,7 +56,7 @@ Safe to run during training.
 uv run python eval.py runs/first-test/M64          # one run
 uv run python eval.py runs/first-test              # every M*/ in a sweep
 uv run python plot_eval.py runs/first-test/M64
-uv run python plot_eval_sweep.py runs/first-test   # D(inf) for every M
+uv run python plot_eval_sweep.py runs/first-test   # D(inf) for every M [out.png]
 ```
 
 == Trajectory PCA

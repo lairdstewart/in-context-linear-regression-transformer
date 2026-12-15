@@ -29,10 +29,10 @@ from model import InContextRegressionTransformer, make_model
 
 
 def log_checkpoint_steps(cfg: Config) -> list[int]:
-    """~cfg.log_ckpts_per_decade log-spaced steps per decade, from 1 to T."""
-    T = cfg.steps
-    n = round(cfg.log_ckpts_per_decade * math.log10(T)) + 1
-    return sorted({math.floor(T ** (j / (n - 1))) for j in range(n)})
+    """floor(T^(j/(N-1))) for j = 0..N-1, N = cfg.num_log_ckpts (Carroll
+    A.4). Duplicates early on are merged, so there are fewer than N."""
+    T, N = cfg.steps, cfg.num_log_ckpts
+    return sorted({math.floor(T ** (j / (N - 1))) for j in range(N)})
 
 
 def checkpoint_steps(cfg: Config) -> list[int]:

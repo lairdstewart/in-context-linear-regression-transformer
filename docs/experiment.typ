@@ -8,19 +8,20 @@ One independent training run per $M$. Runs differ only in the task set; model
 init and all other settings are identical.
 
 Carroll et al. train 24 values of $M$, from 1 to $2^15$ plus $infinity$. That is
-too expensive for me, so I train fewer. So far I only use $M = 64$.
-#todo[pick the rest of the $M$ values.]
+too expensive for me, so the main runs (`configs/full-model.toml`, 2.65M model)
+use $M = 16, 24, 32, 46, 64, 90$.
 
 == Checkpoints
 
 I store the full weights $w^M_t$ at each checkpoint step $t in C$, and all seeds
 are fixed, so all analysis is decoupled from training.
 
-$C$: steps 0 and $T$, every 1000 steps, and 50 log-spaced steps per decade (260
-in total), so $|C| = 363$ per run. For the 172k model one checkpoint is 0.7 MB
-(float32 weights), about 250 MB per run. Carroll et al. save every 100 steps and
-at 1000 log-spaced steps, 2203 in total.
-#todo[why sparser.]
+$C = C_"linear" union C_"log"$ with $C_"linear" = {0, Delta, 2 Delta, ..., T}$
+and $C_"log" = {floor(T^(j slash (N-1))) : j = 0, ..., N-1}$ (Carroll A.4).
+The main runs use Carroll's $Delta = 100$ and $N = 1000$, so $|C| = 2203$. One
+2.65M checkpoint is 10.6 MB (float32 weights), $approx 23$ GB per run, kept on
+the Modal Volume `icl-runs`. The 172k test runs used $Delta = 1000$ and
+$N = 260$, $|C| = 363$.
 
 == Differences from Carroll et al.
 
@@ -31,7 +32,6 @@ the paper is ambiguous.
 
 These change the trained models.
 
-- Model size: 172k instead of 2.65M parameters.
 - No $M = infinity$ run: My experiments don't study generalization or
   performance on held-out tasks, so no model is trained on $q_infinity (S)$.
   `Config` only accepts $1 <= M <= 2^15$. $DD^((infinity))$ is still used for
@@ -44,11 +44,6 @@ These change the trained models.
 These don't affect training or the trained models, only what is saved and how
 results are computed and plotted afterwards.
 
-- Sparser checkpoints: $|C| = 363$ vs. 2203. Storage and every post hoc analysis
-  (eval, PCA, LLC) scale with $|C|$. In float32, 2203 checkpoints are
-  $approx 1.5$ GB per run for the 172k model and $approx 23$ GB per run for the
-  2.65M model. Carroll App. C.4 finds PCA on the full $C$ similar to PCA on the
-  log-spaced checkpoints alone.
 - Smoothing: $tcrit(M)$ is the step with the lowest $DD^((infinity))$ loss.
   Before finding it, the loss curve is smoothed with a Gaussian kernel so that
   noise doesn't decide the minimum. Carroll uses a standard deviation of 20 and

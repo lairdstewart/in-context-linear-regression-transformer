@@ -51,7 +51,7 @@ How to run things: see Running. All paths below are relative to `code/`.
     [Trajectory PCA],
     [`runs/<name>/pca.npz`],
     [Plots],
-    [Not saved; shown on screen],
+    [Shown on screen; `plot_eval_sweep.py` can save a PNG],
   ),
   caption: [Storage.],
 )
@@ -89,6 +89,7 @@ adding $M$s.
 - `rng.py`, `data.py`: seeds, tasks, batches, eval sets
 - `model.py`: transformer + tokenization (from timaeus-research/icl)
 - `train.py`: one run; `run.py`: all $M$s of a config in parallel
+- `modal_app.py`: all $M$s of a config on Modal, one GPU each, then `eval.py`
 - `eval.py`: checkpoints $->$ `eval.csv`
 - `pca.py`: checkpoints $->$ `preds_1.npz` $->$ `pca.npz`
 - `llc.py`: final checkpoint $->$ `llc/step-XXXXXX.npz`; `sgld.py`: SGLD

@@ -1,0 +1,29 @@
+# Carroll et al. 2025's full model (2,654,217 parameters) on 6 task diversities.
+# Every setting that matters for faithfulness is listed explicitly, even where
+# it equals the default in config.py.
+Ms = [16, 24, 32, 46, 64, 90]
+
+# Data
+d = 8
+k = 16
+sigma2 = 0.125
+num_tasks_max = 32768
+eval_size = 512
+
+# Model
+num_layers = 2
+num_heads = 4
+d_embed = 512
+d_mlp = 512
+
+# Training
+steps = 150000
+batch_size = 1024
+lr = 0.003
+warmup_steps = 50000
+betas = [0.9, 0.999]
+eps = 1e-8
+
+# Checkpoints (Carroll A.4): every 100 steps and N = 1000 log-spaced, |C| = 2203
+linear_ckpt_every = 100
+num_log_ckpts = 1000

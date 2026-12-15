@@ -1,6 +1,6 @@
 """Plot D(inf) loss vs step for every M in a sweep (Carroll Fig. 1a).
 
-Usage: uv run python plot_eval_sweep.py runs/<name>
+Usage: uv run python plot_eval_sweep.py runs/<name> [out.png]
 
 Reads each runs/<name>/M<m>/eval.csv (from eval.py); Ms without one are
 skipped. Colors match plot_pca.py.
@@ -46,7 +46,10 @@ def main() -> None:
     ax.set_title(str(sweep))
     ax.grid(True, which="both", alpha=0.3)
     ax.legend(loc="lower left")
-    plt.show()
+    if len(sys.argv) > 2:
+        plt.savefig(sys.argv[2], dpi=150, bbox_inches="tight")
+    else:
+        plt.show()
 
 
 if __name__ == "__main__":

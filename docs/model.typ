@@ -7,10 +7,10 @@ do not specify details about the model or training process (e.g., dropout, Adam
 $epsilon$, gradient clipping, and precision) I assume these are taken from
 Hoogland et al.'s code.
 
-Carroll share results for three smaller models in App. I of Caroll 2025. I
-choose to reproduce results with 172k parameters and 4 heads because it keeps
-the number of heads constant and only changes the width as compared to their
-primary 2.65M model.
+The main runs (`configs/full-model.toml`) use Carroll's primary 2.65M model
+(2,654,217 parameters). Early tests used the 172k model, one of the three smaller
+models in Carroll App. I, because it keeps the number of heads and only changes
+the width.
 
 Unless otherwise specified, all settings use PyTorch defaults (version 2.15).
 

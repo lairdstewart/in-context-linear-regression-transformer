@@ -7,6 +7,7 @@ code receives the resulting `Config` as an argument.
 
 import dataclasses
 import json
+import math
 import tomllib
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -45,7 +46,7 @@ class Config:
     eps: float = 1e-8
 
     # Checkpoints
-    log_ckpts_per_decade: int = 50
+    num_log_ckpts: int = 260  # N: floor(T^(j/(N-1))), j = 0..N-1
     linear_ckpt_every: int = 1000
     resume_every: int = 1000  # how often latest.pt is overwritten
 
@@ -57,6 +58,8 @@ class Config:
                 raise ValueError(f"M={M} not in [1, {self.num_tasks_max}]")
         if self.warmup_steps < 2:
             raise ValueError("warmup_steps must be at least 2")
+        if self.num_log_ckpts < 2:
+            raise ValueError("num_log_ckpts must be at least 2")
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> "Config":
@@ -78,7 +81,12 @@ class Config:
 
     @classmethod
     def load_json(cls, path: Path) -> "Config":
-        return cls.from_dict(json.loads(path.read_text()))
+        d = json.loads(path.read_text())
+        if "log_ckpts_per_decade" in d:  # runs saved before num_log_ckpts
+            per_decade = d.pop("log_ckpts_per_decade")
+            steps = d.get("steps", cls.steps)
+            d["num_log_ckpts"] = round(per_decade * math.log10(steps)) + 1
+        return cls.from_dict(d)
 
     def same_run_settings(self, other: "Config") -> bool:
         """Equal apart from Ms, so adding an M doesn't block resuming the

@@ -20,9 +20,13 @@ def test_checkpoint_steps() -> None:
     assert steps[0] == 0 and steps[-1] == cfg.steps
     assert set(range(0, cfg.steps + 1, cfg.linear_ckpt_every)) <= set(steps)
     assert {1, 2, 3} <= set(steps)  # dense early (log-spaced)
-    for lo in (100, 1000, 10_000):  # ~log_ckpts_per_decade per full decade
-        n = sum(lo <= s < 10 * lo for s in steps if s % 1000)  # log-only
-        assert 40 <= n <= cfg.log_ckpts_per_decade
+    assert len(steps) == 363
+
+
+def test_checkpoint_steps_carroll() -> None:
+    """Carroll A.4: every 100 steps and N = 1000 log-spaced, |C| = 2203."""
+    cfg = Config(linear_ckpt_every=100, num_log_ckpts=1000)
+    assert len(checkpoint_steps(cfg)) == 2203
 
 
 def test_lr_schedule() -> None:
