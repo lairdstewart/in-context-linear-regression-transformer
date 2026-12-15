@@ -85,7 +85,8 @@ Three fixed sets of 512 sequences each, rebuilt from (`seed_eval`, key):
 Fine-tuning runs add a fourth set, $DD^((M))$ on the $M$ new tasks (see
 Experimental setup), with key $M$, so it shares inputs and noise with $DD^((M))$
 and differs only in the tasks. Their $DD^((1))$ and $DD^((M))$ are the
-pre-training sets, so the two runs are scored on the same data.
+pre-training sets, so the two runs are scored on the same data. $DD^((1))$ is
+not used to analyse fine-tuning (see Experimental setup).
 
 $DD^((1))$ and $DD^((M))$ use the training tasks themselves (rows of the same
 task array, from `seed_tasks`). Only the sequences are new: inputs, noise, and

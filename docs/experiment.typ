@@ -48,8 +48,11 @@ on either the training loss or the $DD^((infinity))$ loss.
 counted from the first fine-tuning step: every 100 steps plus log-spaced steps,
 restarting at step 0 rather than continuing from the pre-training step count.
 This puts fine-tuning milestones on the same time axis as pre-training
-milestones. We evaluate each checkpoint on $DD^((infinity))$, on $DD^((M))$ for
-both the original and the new tasks, and on $DD^((1))$.
+milestones. We evaluate each checkpoint on $DD^((infinity))$ and on $DD^((M))$
+for both the original and the new tasks. $DD^((1))$ is not used: its task is one
+of the original $M$ tasks, so after fine-tuning it measures nothing that
+$DD^((M))$ on the original tasks doesn't. It is still computed, since every
+run's `eval.csv` has that column.
 
 == Fine-tuning runs
 
