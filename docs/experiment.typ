@@ -23,6 +23,30 @@ checkpoint is 10.6 MB (float32 weights), $approx 23$ GB per run, kept on the
 Modal Volume `icl-runs`. The 172k test runs used $Delta = 1000$ and $N = 260$,
 $|C| = 363$.
 
+== Fine-tuning
+
+Planned, not yet implemented. Each pre-trained model ends up memorizing its $M$
+training tasks. Fine-tuning asks whether the model returns to ridge regression
+before it memorizes a new set of tasks, or goes straight to memorizing them, and
+how long each transition takes compared with the same transition in
+pre-training.
+
+Starting from the final checkpoint (step 150,000) of each main run, training
+continues on $M$ new tasks $TT'_M$, sampled from $Nrm(0, I_D)$ like the original
+ones. Because the tasks are continuous Gaussian draws, they almost surely differ
+from the original tasks. The task count stays $M$ rather than $N < M$, so the
+fine-tuning data is as diverse as the pre-training data. Adam and the
+learning-rate schedule are both reset, so the run starts like pre-training, with
+a fresh optimizer and the 50k-step warmup to 0.003. This mirrors fine-tuning in
+practice. All three choices make fine-tuning an apples-to-apples comparison with
+pre-training, so that differences in when the developmental milestones occur
+come from the starting weights alone.
+
+Training continues until the training loss or the $DD^((infinity))$ loss stops
+changing appreciably. Checkpoints use the same schedule as pre-training, and
+evaluation uses $DD^((infinity))$ (so the $DD^((infinity))$ loss plot can be
+continued past pre-training) and $DD^((M))$ on the new tasks.
+
 == Differences from Carroll et al.
 
 Intentional differences from Carroll et al. (2025) and the choices made where

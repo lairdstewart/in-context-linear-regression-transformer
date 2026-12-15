@@ -18,9 +18,9 @@ generalizes to new tasks, and later switches to memorizing the $M$ tasks
 trajectory PCA and the local learning coefficient (LLC).
 
 The proposal planned to fine-tune the final models on a new set of $N < M$
-tasks. The current plan uses $M$ new tasks instead (see Fine-tuning plan): does
-the model return to ridge regression before memorizing them, and how fast? The
-Proposal chapter at the end is the best short introduction; read it next.
+tasks. The current plan uses $M$ new tasks instead (see Experimental setup):
+does the model return to ridge regression before memorizing them, and how fast?
+The Proposal chapter at the end is the best short introduction; read it next.
 
 == Current plan
 
@@ -28,7 +28,7 @@ As of 2026-12-15 the goal is to replicate Carroll et al. 2025 faithfully.
 Carroll is the primary source; where Carroll is silent, Hoogland et al.'s code
 (`timaeus-research/icl`) is the secondary source. Differences from Carroll are
 listed in Experimental setup. The fine-tuning extension is planned (see
-Fine-tuning plan) but not implemented.
+Experimental setup) but not implemented.
 
 How this differs from the proposal:
 

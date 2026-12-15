@@ -16,7 +16,7 @@
 #include "data.typ"
 // Architecture and training hyperparameters (2.65M and 172k models)
 #include "model.typ"
-// Runs over M, checkpoint schedule, all differences from Carroll
+// Runs over M, checkpoint schedule, fine-tuning plan, differences from Carroll
 #include "experiment.typ"
 // Code architecture: pipeline, file layout, where outputs are stored
 #include "code.typ"
@@ -26,7 +26,5 @@
 #include "evaluation.typ"
 // Trajectory PCA method (features, joint PCA, plots)
 #include "pca.typ"
-// Fine-tuning extension: plan, setup and open questions
-#include "finetune.typ"
 // Course milestones in full: the proposal and the progress check
 #include "history.typ"
