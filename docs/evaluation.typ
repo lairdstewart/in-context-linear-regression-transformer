@@ -140,13 +140,14 @@ setup). Every run stopped at the plateau rule, between 70k and 90k steps: 80k,
   image("figures/full-model-finetune-dinf.png", width: 100%),
   caption: [$DD^((infinity))$ loss vs. step, pre-training (left, as in the
     previous figure) and fine-tuning (right), with $tcrit(M)$. Both phases count
-    steps from their own start.],
+    steps from their own start. Dashed: loss of predicting 0.],
 )
 
 #figure(
   image("figures/full-model-finetune-losses.png", width: 100%),
   caption: [Fine-tuning: smoothed $DD^((infinity))$ loss and $DD^((M))$ loss on
-    the original and the new tasks.],
+    the original and the new tasks. Dashed, same colors: loss of predicting 0 on
+    each set.],
 )
 
 #figure(
