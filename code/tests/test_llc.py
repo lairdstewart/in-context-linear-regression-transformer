@@ -43,8 +43,8 @@ def test_quadratic_llc_is_half_dim() -> None:
     torch.nn.init.zeros_(model.weight)  # w* = 0, l(w*) = 0
     lcfg = LLCConfig(burnin=500, draws=20_000, nbeta=100.0, epsilon=1e-3)
 
-    def batch_loss(m: torch.nn.Module) -> torch.Tensor:
-        return 0.5 * (m.weight**2).sum()
+    def batch_loss() -> torch.Tensor:
+        return 0.5 * (model.weight**2).sum()
 
     gen = torch.Generator().manual_seed(0)
     losses = sample_chain(model, batch_loss, lcfg, gen)

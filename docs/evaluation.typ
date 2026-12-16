@@ -56,10 +56,10 @@ $M$ in a sweep on one figure (Carroll Fig. 1a), colored by $M$ as in
 
 == Local learning coefficient (LLC)
 
-`code/llc.py`, on the final checkpoint of each run. Copies Carroll App. F; where
-Carroll is silent, copies Hoogland et al.'s code (timaeus-research/icl @
-5baf730, `src/icl/analysis/`). The SGLD optimizer (`code/sgld.py`) is
-Hoogland's.
+`code/llc.py` (one checkpoint) and `code/modal_llc.py` (many checkpoints on
+Modal). Copies Carroll App. F; where Carroll is silent, copies Hoogland et al.'s
+code (timaeus-research/icl @ 5baf730, `src/icl/analysis/`). The SGLD optimizer
+(`code/sgld.py`) is Hoogland's.
 
 $
   hat(lambda)(w^*) = n beta (EE_(w|w^*, gamma)[ell_n (w)] - ell_n (w^*)),
@@ -104,9 +104,16 @@ $2^17$ sequences from $q_M$. Loss: MSE as in training.
     [$ell_n (w^*)$ set],
     [$2^17$ sequences from $q_M$],
     icl,
+    [SGLD matmuls on GPU],
+    [TF32],
+    [ours],
   ),
   caption: [LLC hyperparameters (`LLCConfig` in `llc.py`).],
 )
+
+On a GPU, SGLD runs with TF32 matrix multiplies and `torch.compile`, which
+together make it about 1.8 times faster; $ell_n (w^*)$ is always computed in
+full fp32.
 
 Seeds: `LLCConfig.seed` mixed with 0 for the $ell_n (w^*)$ set, with $(1, c)$
 for chain $c$'s batches and $(2, c)$ for its noise.
@@ -141,8 +148,38 @@ The plot shows LLC against training step on a log x-axis, one curve per $M$,
 colored the same way as the existing $DD^((infinity))$ figure, with each $M$'s
 critical time marked.
 
-The estimated cost is about \$15 to \$20 for the main run, plus the calibration
-sweep.
+Each estimate takes about 10 minutes on one L40S (about \$0.35), so the 180
+estimates cost about \$63.
+
+=== Calibration
+
+The sweep (`modal_llc.py::calibrate`) covers Carroll's grid, $epsilon in
+{10^(-6), 3 times 10^(-6), ..., 10^(-3)}$ and $n beta in {10, 30, 100, 300,
+  1000}$, with 2 chains of 500 burn-in and 1000 draws per grid point. The pilots
+are $M = 16$ and $M = 90$ at steps 500 (before the $DD^((infinity))$ minimum),
+5000 (near $tcrit(M)$) and 150k (the end).
+
+#figure(
+  image("figures/llc-calibration.png", width: 100%),
+  caption: [LLC estimate against $epsilon$ for each $n beta$ (dots: the two
+    chains; line: their mean). Missing points are chains that diverged. Compare
+    Carroll Fig. F.1.],
+)
+
+No grid point plateaus cleanly on every pilot. At steps 500 and 5000 the LLC
+levels off in $epsilon$ between $10^(-5)$ and $3 times 10^(-5)$ for $n beta <=
+100$, and $epsilon = 10^(-4)$ makes chains disagree or diverge. At step 150k the
+LLC keeps growing with $epsilon$, because with 1500 steps the traces are still
+rising for every $n beta >= 30$. Only $n beta = 10$, $epsilon = 10^(-4)$
+plateaus on all six pilots, but it is the hottest posterior in the grid: its
+chains climb to a batch loss of about 15, and its LLC barely changes between
+checkpoints (76 to 130). Carroll's rule prefers the largest stable $n beta$.
+
+We therefore keep Carroll's setting ($n beta = 30$, $epsilon = 5 times
+10^(-5)$, 2500 burn-in and 1500 draws). It sits at the largest stable $epsilon$
+for early checkpoints, and with the full burn-in the final checkpoint also
+levels off. On $M = 46$ at steps 500, 4400 and 150k, the 8 chains give LLCs of
+144, 250 and 210, with a standard deviation over chains of about 8.
 
 == Results: full model
 

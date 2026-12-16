@@ -54,9 +54,10 @@ class LLCConfig:
     eval_size: int = 2**17  # sequences used for l_n(w*)
     eval_batch_size: int = 8192  # memory only; doesn't change l_n(w*)
     seed: int = 5  # SGLD batches, SGLD noise and the l_n(w*) set
+    tf32: bool = True  # TF32 matmuls on CUDA during SGLD (1.4x faster)
 
 
-BatchLoss = Callable[[torch.nn.Module], torch.Tensor]
+BatchLoss = Callable[[], torch.Tensor]
 
 
 def sample_chain(
@@ -65,14 +66,14 @@ def sample_chain(
     lcfg: LLCConfig,
     noise_gen: torch.Generator | None = None,
 ) -> torch.Tensor:
-    """Run one SGLD chain from the current weights of `model` (w*), which is
-    copied, not changed. `batch_loss(model)` draws a new batch and returns its
-    mean loss.
+    """Run one SGLD chain from the current weights of `model` (w*), which are
+    restored at the end. `batch_loss()` draws a new batch and returns the mean
+    loss of `model` on it (it may call a compiled wrapper of `model`).
 
     Returns the batch loss at every step, shape (burnin + draws,), before that
     step's update (as Hoogland's sample_single_chain records it).
     """
-    model = copy.deepcopy(model)
+    w_star = copy.deepcopy(model.state_dict())
     model.train()
     optimizer = SGLD(
         model.parameters(),
@@ -86,10 +87,11 @@ def sample_chain(
     losses = torch.empty(n, device=device)
     for i in range(n):
         optimizer.zero_grad(set_to_none=True)
-        loss = batch_loss(model)
+        loss = batch_loss()
         loss.backward()
         optimizer.step()
         losses[i] = loss.detach()
+    model.load_state_dict(w_star)
     return losses.cpu()
 
 
@@ -112,46 +114,93 @@ def dataset_loss(
     return total / len(xs)
 
 
+def init_loss(
+    model: torch.nn.Module,
+    tasks: torch.Tensor,
+    cfg: Config,
+    lcfg: LLCConfig,
+    device: str,
+) -> float:
+    """l_n(w*): mean MSE of `model` on a fixed set of lcfg.eval_size
+    sequences from q_M (always in full fp32)."""
+    eval_gen = make_generator(lcfg.seed, 0)
+    xs, ys, _ = data.sample_batch(
+        tasks, lcfg.eval_size, eval_gen, cfg.k, cfg.d, cfg.sigma2
+    )
+    tf32 = torch.backends.cuda.matmul.allow_tf32
+    torch.backends.cuda.matmul.allow_tf32 = False
+    try:
+        return dataset_loss(model, xs, ys, lcfg.eval_batch_size, device)
+    finally:
+        torch.backends.cuda.matmul.allow_tf32 = tf32
+
+
+def sample_traces(
+    model: torch.nn.Module,
+    tasks: torch.Tensor,
+    cfg: Config,
+    lcfgs: list[LLCConfig],
+    device: str,
+    compile: bool = False,
+    verbose: bool = False,
+) -> list[np.ndarray]:
+    """One SGLD chain per entry of `lcfgs` from w* (`model`, on `device`, not
+    changed) on data q_M (task set `tasks`). Chain c uses lcfgs[c]'s sampler
+    settings and its seed mixed with (1, c) for batches and (2, c) for noise.
+    compile: torch.compile the model (same results, about 1.3x faster on CUDA).
+
+    Returns each chain's batch loss at every step.
+    """
+    work = copy.deepcopy(model)
+    fwd = torch.compile(work) if compile else work
+    traces = []
+    for c, lcfg in enumerate(tqdm(lcfgs, desc="chains", disable=not verbose)):
+        batch_gen = make_generator(lcfg.seed, 1, c)
+        noise_gen = torch.Generator(device=device).manual_seed(
+            derive_seed(lcfg.seed, 2, c)
+        )
+
+        def batch_loss() -> torch.Tensor:
+            bx, by, _ = data.sample_batch(
+                tasks, lcfg.batch_size, batch_gen, cfg.k, cfg.d, cfg.sigma2
+            )
+            bx, by = bx.to(device), by.to(device)
+            return F.mse_loss(fwd(bx, by), by)
+
+        tf32 = torch.backends.cuda.matmul.allow_tf32
+        torch.backends.cuda.matmul.allow_tf32 = lcfg.tf32
+        try:
+            tr = sample_chain(work, batch_loss, lcfg, noise_gen)
+        finally:
+            torch.backends.cuda.matmul.allow_tf32 = tf32
+        traces.append(tr.double().numpy())
+    return traces
+
+
 def estimate_llc(
     model: torch.nn.Module,
     tasks: torch.Tensor,
     cfg: Config,
     lcfg: LLCConfig,
     device: str,
+    compile: bool = False,
     verbose: bool = False,
 ) -> dict[str, object]:
     """LLC of `model` (w*, on `device`) for data q_M with task set `tasks`.
 
     Returns init_loss, traces (chains, steps), llc, llc_chains.
     """
-    eval_gen = make_generator(lcfg.seed, 0)
-    xs, ys, _ = data.sample_batch(
-        tasks, lcfg.eval_size, eval_gen, cfg.k, cfg.d, cfg.sigma2
+    loss0 = init_loss(model, tasks, cfg, lcfg, device)
+    lcfgs = [lcfg] * lcfg.num_chains
+    tr = np.stack(
+        sample_traces(model, tasks, cfg, lcfgs, device, compile, verbose)
     )
-    init_loss = dataset_loss(model, xs, ys, lcfg.eval_batch_size, device)
-
-    traces = []
-    for c in tqdm(range(lcfg.num_chains), desc="chains", disable=not verbose):
-        batch_gen = make_generator(lcfg.seed, 1, c)
-        noise_gen = torch.Generator(device=device).manual_seed(
-            derive_seed(lcfg.seed, 2, c)
-        )
-
-        def batch_loss(m: torch.nn.Module) -> torch.Tensor:
-            bx, by, _ = data.sample_batch(
-                tasks, lcfg.batch_size, batch_gen, cfg.k, cfg.d, cfg.sigma2
-            )
-            bx, by = bx.to(device), by.to(device)
-            return F.mse_loss(m(bx, by), by)
-
-        traces.append(sample_chain(model, batch_loss, lcfg, noise_gen))
-    tr = torch.stack(traces).double().numpy()
     draws = tr[:, lcfg.burnin :]
-    llc_chains = lcfg.nbeta * (draws.mean(axis=1) - init_loss)
+    llc_chains = lcfg.nbeta * (draws.mean(axis=1) - loss0)
     return {
-        "init_loss": init_loss,
+        "init_loss": loss0,
         "traces": tr,
-        "llc": float(lcfg.nbeta * (draws.mean() - init_loss)),
+        "llc": float(lcfg.nbeta * (draws.mean() - loss0)),
         "llc_chains": llc_chains,
     }
 
@@ -174,7 +223,9 @@ def llc_run(run: Path, step: int | None, lcfg: LLCConfig, device: str) -> None:
     ckpt = run / "checkpoints" / f"step-{step:06d}.pt"
     model.load_state_dict(torch.load(ckpt, map_location=device))
     tasks = data.training_tasks(cfg, M)
-    res = estimate_llc(model, tasks, cfg, lcfg, device, verbose=True)
+    res = estimate_llc(
+        model, tasks, cfg, lcfg, device, device.startswith("cuda"), True
+    )
     out.parent.mkdir(exist_ok=True)
     np.savez(out, **res, config=json.dumps(asdict(lcfg)))  # type: ignore[arg-type]
     chains = np.asarray(res["llc_chains"])
