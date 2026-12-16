@@ -92,8 +92,9 @@ def plot_losses(ft: Path, Ms: list[int]) -> plt.Figure:
     for ax, m in zip(axes.flat, Ms):
         d = load(ft / f"M{m}")
         zero = zero_loss(Config.load_json(ft / f"M{m}" / "config.json"), m)
-        for col, (_, c) in SERIES.items():
-            ax.axhline(zero[col], color=c, lw=1, ls="--")
+        # Staggered dashes, so lines at (nearly) the same level stay visible.
+        for i, (col, (_, c)) in enumerate(SERIES.items()):
+            ax.axhline(zero[col], color=c, lw=1.2, ls=(4 * i, (4, 8)))
         for col, (label, c) in SERIES.items():
             ax.plot(
                 d["step"], smooth(d["step"], d[col]), lw=2, color=c, label=label
