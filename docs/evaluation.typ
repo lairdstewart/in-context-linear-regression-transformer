@@ -264,6 +264,34 @@ peak of 311 at step 10k, about four times $tcrit(24)$. It then falls steadily to
 at every checkpoint. At steps 100k and 150k the traces still rise by 5 to 8%
 during the draws, so those two values are probably slight underestimates.
 
+== LLC over fine-tuning
+
+We plot the LLC over the $M = 24$ fine-tuning run in the same way as over
+pre-training: Carroll's SGLD setting, 8 chains, and 20 checkpoints log-spaced
+from step 100 to the run's final step, 70k. The data distribution is the
+fine-tuning one ($M$ new tasks). Fine-tuning ran for half as many steps as
+pre-training, so the targets are spaced slightly closer on a log axis. The 20
+estimates cost about \$7.
+
+#figure(
+  image("figures/llc-over-finetune-M24.png", width: 100%),
+  caption: [LLC over fine-tuning for $M = 24$. Error bars: standard deviation
+    over the 8 chains. Dotted line: $tcrit(24)$ of fine-tuning; circle: the
+    checkpoint nearest it.],
+)
+
+The LLC starts near 0, although the weights at step 100 are almost the final
+pre-training weights, whose LLC on the old tasks is 195. On the new tasks these
+weights are far from a minimum: the SGLD traces at step 100 stay around
+$l_n(w^*)$ instead of rising above it, and three of the 8 chains average below
+it. The LLC estimate assumes $w^*$ is a local minimum, so the values before
+about step 800 are not meaningful as LLCs. From step 800 to step 50k the
+standard deviation over chains is under 3% of the LLC; at step 70k it is 7%,
+from one chain 16% above the mean. The LLC rises through $tcrit(24)$ (76 at step
+1.1k) to a peak of 204 at step 12.5k, about ten times $tcrit(24)$, then falls to
+176 at step 70k, 14% below the peak. From step 35k the traces still rise by 10
+to 14% during the draws, so those values are probably underestimates.
+
 == Results: full model
 
 `configs/full-model.toml`: 2.65M model, $M = 16, 24, 32, 46, 64, 90$, all 2203

@@ -1,6 +1,6 @@
-"""Plot the LLC over pre-training for every M of a sweep (Carroll Fig. G.2).
+"""Plot the LLC over pre-training (or fine-tuning) for every M of a sweep (Carroll Fig. G.2).
 
-Usage: uv run python plot_llc_over_time.py runs/<name> [out.png]
+Usage: uv run python plot_llc_over_time.py runs/<name> [out.png] [title]
 
 Reads runs/<name>/M<m>/llc/step-*.npz (from llc.py or modal_llc.py); Ms
 without any are skipped. Error bars: standard deviation over chains. Circles:
@@ -58,7 +58,7 @@ def main() -> None:
     ax.set_xscale("log")
     ax.set_xlabel("Time t (steps)")
     ax.set_ylabel("LLC estimate")
-    ax.set_title(str(sweep))
+    ax.set_title(sys.argv[3] if len(sys.argv) > 3 else str(sweep))
     ax.grid(True, which="both", alpha=0.3)
     ax.legend(loc="upper left")
     if len(sys.argv) > 2:

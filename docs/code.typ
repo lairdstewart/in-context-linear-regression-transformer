@@ -97,9 +97,10 @@ adding $M$s.
 - `pca.py`: checkpoints $->$ `preds_1.npz` $->$ `pca.npz`
 - `llc.py`: one checkpoint $->$ `llc/step-XXXXXX.npz`; `sgld.py`: SGLD optimizer
   (from timaeus-research/icl)
-- `modal_llc.py`: SGLD calibration sweep and LLC over pre-training on Modal
+- `modal_llc.py`: SGLD calibration sweep and LLC over pre-training or
+  fine-tuning on Modal
 - `plot_llc_calibration.py`, `plot_llc_over_time.py`: plots for the calibration
-  sweep and for the LLC over pre-training
+  sweep and for the LLC over pre-training or fine-tuning
 - `plot_eval.py`, `plot_loss.py`, `plot_llc_trace.py`: plots for one run;
   `plot_eval_sweep.py`, `plot_pca.py`: for a sweep; `plot_finetune.py`:
   fine-tuning against pre-training

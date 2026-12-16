@@ -4,13 +4,16 @@ LLC estimates for the full-model runs on Modal (spec: docs/evaluation.typ).
     modal deploy modal_llc.py
     modal run modal_llc.py::calibrate             # SGLD grid sweep on pilots
     modal run modal_llc.py::over_time --m 24      # LLC over pre-training
-    modal run modal_llc.py::download --what calibration   (or --what M24)
+    modal run modal_llc.py::over_time --m 24 --root full-model-finetune --last 70000
+    modal run modal_llc.py::download --what calibration   (or --what M24,
+                                         or --what full-model-finetune/M24)
 
-Checkpoints are read from the Modal Volume `icl-runs` (full-model/M{M}/). Each
+Checkpoints are read from the Modal Volume `icl-runs` (<root>/M{M}/, root
+full-model for pre-training, full-model-finetune for fine-tuning). Each
 job runs on one GPU and at most MAX_GPUS run at once. `calibrate` and
 `over_time` start an orchestrator on the deployed app and return, so the work
 doesn't depend on the local client. Results are written to the Volume:
-calibration traces to llc-calibration/, LLC estimates to full-model/M{M}/llc/
+calibration traces to llc-calibration/, LLC estimates to <root>/M{M}/llc/
 (as llc.py writes them; existing ones are skipped). `download` copies them
 to runs/ (through function return values, because the container's proxy
 blocks Modal's blob storage).
@@ -43,7 +46,7 @@ CAL_DRAWS: int = 1000
 CAL_PILOTS: list[tuple[int, int]] = [
     (M, t) for M in (16, 90) for t in (500, 5000, 150000)
 ]
-NUM_OVER_TIME: int = 20  # log-spaced checkpoints from step 100 to 150k
+NUM_OVER_TIME: int = 20  # log-spaced checkpoints from step 100 to `last`
 
 app = modal.App("icl-llc")
 volume = modal.Volume.from_name("icl-runs")
@@ -58,14 +61,15 @@ image = (
 )
 
 
-def _run(M: int) -> Path:
+def _run(M: int, root: str = RUN_ROOT) -> Path:
     sys.path.insert(0, REMOTE_CODE)
-    return Path(RUNS) / RUN_ROOT / f"M{M}"
+    return Path(RUNS) / root / f"M{M}"
 
 
-def _load(M: int, step: int) -> tuple[Any, Any, Any]:
-    """(cfg, model on cuda, tasks) for checkpoint `step` of run M."""
-    run = _run(M)
+def _load(M: int, step: int, root: str = RUN_ROOT) -> tuple[Any, Any, Any]:
+    """(cfg, model on cuda, tasks) for checkpoint `step` of run M. For a
+    fine-tuning run, tasks are its new tasks (data.training_tasks)."""
+    run = _run(M, root)
     import torch
 
     import data
@@ -159,43 +163,51 @@ def run_calibration() -> None:
     max_containers=MAX_GPUS,
     retries=2,
 )
-def llc_one(M: int, step: int) -> None:
+def llc_one(M: int, step: int, root: str = RUN_ROOT) -> None:
     """LLC of one checkpoint with the LLCConfig defaults (as llc.llc_run)."""
     from dataclasses import asdict
 
     import numpy as np
 
-    run = _run(M)
+    run = _run(M, root)
     from llc import LLCConfig, estimate_llc, llc_path
 
     out = llc_path(run, step)
     if out.exists():
         return
-    cfg, model, tasks = _load(M, step)
+    cfg, model, tasks = _load(M, step, root)
     lcfg = LLCConfig()
     res = estimate_llc(model, tasks, cfg, lcfg, "cuda", compile=True)
     out.parent.mkdir(exist_ok=True)
     np.savez(out, **res, config=json.dumps(asdict(lcfg)))  # type: ignore[arg-type]
     volume.commit()
-    print(f"M={M} step {step}: llc {res['llc']:.2f}")
+    print(f"{root} M={M} step {step}: llc {res['llc']:.2f}")
 
 
 @app.function(image=image, volumes={RUNS: volume}, timeout=12 * 3600)
-def run_over_time(M: int) -> None:
+def run_over_time(
+    M: int, root: str = RUN_ROOT, last: int = 150000, num: int = NUM_OVER_TIME
+) -> None:
+    """LLC at the checkpoints nearest `num` log-spaced steps from 100 to
+    `last` (the run's final step)."""
     import numpy as np
 
-    targets = np.geomspace(100, 150000, NUM_OVER_TIME).round().astype(int)
-    steps = sorted(set(nearest_ckpts(_run(M), targets.tolist())))
-    list(llc_one.starmap([(M, s) for s in steps]))
+    targets = np.geomspace(100, last, num).round().astype(int)
+    steps = sorted(set(nearest_ckpts(_run(M, root), targets.tolist())))
+    list(llc_one.starmap([(M, s, root) for s in steps]))
     print("done")
 
 
 @app.function(image=image, volumes={RUNS: volume})
 def list_results(what: str) -> list[str]:
     """Paths (relative to the Volume) of the results of `what`:
-    "calibration" or "M{M}"."""
+    "calibration", "M{M}" or "<root>/M{M}"."""
     root = Path(RUNS)
-    d = root / CAL_DIR if what == "calibration" else _run(int(what[1:])) / "llc"
+    if what == "calibration":
+        d = root / CAL_DIR
+    else:
+        run_root, _, m = what.rpartition("/")
+        d = _run(int(m[1:]), run_root or RUN_ROOT) / "llc"
     return sorted(str(p.relative_to(root)) for p in d.glob("*.npz"))
 
 
@@ -215,8 +227,10 @@ def calibrate() -> None:
 
 
 @app.local_entrypoint()
-def over_time(m: int) -> None:
-    _spawn("run_over_time", m)
+def over_time(
+    m: int, root: str = RUN_ROOT, last: int = 150000, num: int = NUM_OVER_TIME
+) -> None:
+    _spawn("run_over_time", m, root, last, num)
 
 
 @app.local_entrypoint()

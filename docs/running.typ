@@ -85,13 +85,17 @@ uv run python llc.py runs/first-test            # every M*/ in a sweep
 uv run python plot_llc_trace.py runs/first-test/M64/llc/step-150000.npz
 ```
 
-On Modal, for `configs/full-model.toml` (at most 4 GPUs at once):
+On Modal, for `configs/full-model.toml` and its fine-tuning runs
+(`--root full-model-finetune`; at most 4 GPUs at once):
 
 ```sh
 modal deploy modal_llc.py                    # after every code change
 modal run modal_llc.py::calibrate            # SGLD grid sweep on pilots
 modal run modal_llc.py::over_time --m 24     # 20 log-spaced checkpoints
-modal run modal_llc.py::download --what calibration   # or --what M24
+modal run modal_llc.py::over_time --m 24 --root full-model-finetune --last 70000
+modal run modal_llc.py::download --what calibration
+# or --what M24, or --what full-model-finetune/M24
 uv run python plot_llc_calibration.py runs/llc-calibration
 uv run python plot_llc_over_time.py runs/full-model
+uv run python plot_llc_over_time.py runs/full-model-finetune out.png "title"
 ```
