@@ -53,7 +53,8 @@ How to run things: see Running. All paths below are relative to `code/`.
     [Trajectory PCA],
     [`runs/<name>/pca.npz`],
     [Plots],
-    [Shown on screen; `plot_eval_sweep.py` can save a PNG],
+    [Shown on screen; `plot_eval_sweep.py` and `plot_finetune.py` can save
+      PNGs],
   ),
   caption: [Storage.],
 )
@@ -100,5 +101,6 @@ adding $M$s.
 - `plot_llc_calibration.py`, `plot_llc_over_time.py`: plots for the calibration
   sweep and for the LLC over pre-training
 - `plot_eval.py`, `plot_loss.py`, `plot_llc_trace.py`: plots for one run;
-  `plot_eval_sweep.py`, `plot_pca.py`: for a sweep
+  `plot_eval_sweep.py`, `plot_pca.py`: for a sweep; `plot_finetune.py`:
+  fine-tuning against pre-training
 - `tests/`: pytest suite

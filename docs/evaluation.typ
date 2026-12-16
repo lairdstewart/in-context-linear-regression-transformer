@@ -54,6 +54,10 @@ $DD^((1))$ is in `eval.csv` but not plotted.
 $M$ in a sweep on one figure (Carroll Fig. 1a), colored by $M$ as in
 `plot_pca.py`, with a dot at each $tcrit(M)$.
 
+`plot_finetune.py`: the same $DD^((infinity))$ plot for pre-training and
+fine-tuning side by side, and one panel per $M$ with the fine-tuning
+$DD^((infinity))$ loss and $DD^((M))$ loss on the original and the new tasks.
+
 == Local learning coefficient (LLC)
 
 `code/llc.py` (one checkpoint) and `code/modal_llc.py` (many checkpoints on
@@ -122,6 +126,73 @@ Output: `runs/<name>/M{M}/llc/step-XXXXXX.npz` with the LLC, per-chain LLCs,
 $ell_n (w^*)$ and every chain's loss trace (burn-in included).
 `plot_llc_trace.py` plots the traces with $ell_n (w^*)$ and the end of burn-in
 (Carroll Fig. F.2).
+
+== Results: fine-tuning
+
+`configs/full-model-finetune.toml`, run 2026-12-15 on Modal (see Experimental
+setup). Every run stopped at the plateau rule, between 70k and 90k steps: 80k,
+70k, 90k, 70k, 80k and 80k for $M = 16, 24, 32, 46, 64, 90$.
+
+#figure(
+  image("figures/full-model-finetune-dinf.png", width: 100%),
+  caption: [$DD^((infinity))$ loss vs. step, pre-training (left, as in the
+    previous figure) and fine-tuning (right), with $tcrit(M)$. Both phases count
+    steps from their own start.],
+)
+
+#figure(
+  image("figures/full-model-finetune-losses.png", width: 100%),
+  caption: [Fine-tuning: smoothed $DD^((infinity))$ loss and $DD^((M))$ loss on
+    the original and the new tasks.],
+)
+
+#figure(
+  table(
+    columns: 7,
+    [$M$], [16], [24], [32], [46], [64], [90],
+    [$tcrit(M)$, pre-training],
+    [2.25k],
+    [2.66k],
+    [3.03k],
+    [4.39k],
+    [5.44k],
+    [10.60k],
+
+    [$tcrit(M)$, fine-tuning],
+    [1.81k],
+    [1.31k],
+    [1.57k],
+    [2.07k],
+    [2.28k],
+    [2.04k],
+
+    [Min. $DD^((infinity))$, pre-training],
+    [5.19],
+    [4.53],
+    [4.28],
+    [3.87],
+    [3.79],
+    [3.74],
+
+    [Min. $DD^((infinity))$, fine-tuning],
+    [7.18],
+    [6.37],
+    [5.93],
+    [5.13],
+    [4.76],
+    [4.39],
+  ),
+  caption: [Critical time and the smoothed $DD^((infinity))$ loss there.],
+)
+
+For every $M$, the $DD^((infinity))$ loss falls and then rises again during
+fine-tuning, so the model partly returns toward a solution that generalizes
+before it memorizes the new tasks. The return is partial: the minimum is higher
+than in pre-training for every $M$, and further from it for smaller $M$. It also
+comes sooner: $tcrit(M)$ is 1.3k to 2.3k steps, against 2.3k to 10.6k in
+pre-training. The loss on the original tasks rises to about the
+$DD^((infinity))$ level while the loss on the new tasks falls, so the original
+tasks are forgotten.
 
 == LLC over pre-training
 

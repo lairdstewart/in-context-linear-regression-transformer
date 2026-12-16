@@ -62,6 +62,7 @@ uv run python eval.py runs/first-test/M64          # one run
 uv run python eval.py runs/first-test              # every M*/ in a sweep
 uv run python plot_eval.py runs/first-test/M64
 uv run python plot_eval_sweep.py runs/first-test   # D(inf) for every M [out.png]
+uv run python plot_finetune.py runs/full-model runs/full-model-finetune  # [prefix]
 ```
 
 == Trajectory PCA
