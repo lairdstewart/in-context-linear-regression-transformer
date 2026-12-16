@@ -10,6 +10,9 @@ Reads M*/eval.csv of both sweeps (from eval.py). Makes two figures, saved as
   plot_eval_sweep.py.
 - losses: one panel per M, fine-tuning only: smoothed D(inf), D(M) on the
   original tasks and D(M) on the new tasks.
+
+Dashed lines: the loss of predicting 0 on each eval set, the mean of y^2 over
+the set (one gray line for D(inf), which is the same set for every M).
 """
 
 import sys
@@ -18,6 +21,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 
+import data
 from config import Config
 from eval import SMOOTH_SIGMA, smooth
 
@@ -40,6 +44,13 @@ def sweep_Ms(sweep: Path) -> list[int]:
     )
 
 
+def zero_loss(cfg: Config, M: int) -> dict[str, float]:
+    """Loss of predicting 0 on each eval set: mean y^2, keyed by eval.csv
+    column."""
+    sets = data.make_eval_sets(cfg, M)
+    return {f"loss_{k}": float((ys**2).mean()) for k, (_, ys) in sets.items()}
+
+
 def plot_dinf(pre: Path, ft: Path, Ms: list[int]) -> plt.Figure:
     colors = plt.cm.viridis(np.linspace(0, 0.9, len(Ms)))
     fig, axes = plt.subplots(1, 2, figsize=(13, 5), sharey=True)
@@ -58,8 +69,12 @@ def plot_dinf(pre: Path, ft: Path, Ms: list[int]) -> plt.Figure:
         ax.set_xlabel("Time t (steps since the start of this phase)")
         ax.set_title(title)
         ax.grid(True, which="both", alpha=0.3)
+    zero = zero_loss(Config.load_json(ft / f"M{Ms[0]}" / "config.json"), Ms[0])
+    for ax in axes:
+        ax.axhline(zero["loss_inf"], color="gray", lw=1, ls="--")
     axes[0].set_ylabel("D(∞) loss")
     axes[1].plot([], [], "o", color="gray", mec="black", label="t_crit(M)")
+    axes[1].plot([], [], color="gray", lw=1, ls="--", label="predict 0")
     axes[1].legend(loc="lower left")
     fig.suptitle(
         f"D(∞) loss, raw (faint) and smoothed (σ={SMOOTH_SIGMA} decade)"
@@ -76,6 +91,9 @@ def plot_losses(ft: Path, Ms: list[int]) -> plt.Figure:
     )
     for ax, m in zip(axes.flat, Ms):
         d = load(ft / f"M{m}")
+        zero = zero_loss(Config.load_json(ft / f"M{m}" / "config.json"), m)
+        for col, (_, c) in SERIES.items():
+            ax.axhline(zero[col], color=c, lw=1, ls="--")
         for col, (label, c) in SERIES.items():
             ax.plot(
                 d["step"], smooth(d["step"], d[col]), lw=2, color=c, label=label
@@ -87,6 +105,7 @@ def plot_losses(ft: Path, Ms: list[int]) -> plt.Figure:
         ax.set_xlabel("Fine-tuning step")
     for ax in axes[:, 0]:
         ax.set_ylabel("Loss (smoothed)")
+    axes.flat[0].plot([], [], color="gray", lw=1, ls="--", label="predict 0")
     axes.flat[0].legend(loc="lower left")
     fig.tight_layout()
     return fig

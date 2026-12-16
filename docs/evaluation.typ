@@ -57,6 +57,9 @@ $M$ in a sweep on one figure (Carroll Fig. 1a), colored by $M$ as in
 `plot_finetune.py`: the same $DD^((infinity))$ plot for pre-training and
 fine-tuning side by side, and one panel per $M$ with the fine-tuning
 $DD^((infinity))$ loss and $DD^((M))$ loss on the original and the new tasks.
+Dashed lines mark the loss of predicting 0 on each eval set, the mean of $y_k^2$
+over the set. It differs between sets because it depends on the norms of their
+tasks (see Loss at initialization).
 
 == Local learning coefficient (LLC)
 
