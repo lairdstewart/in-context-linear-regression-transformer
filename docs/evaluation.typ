@@ -249,6 +249,21 @@ there are 144, 250 and 210, and the standard deviation over the 8 chains is
 6.5%, 3.4% and 1.5% of the LLC. The step-500 traces still drift by a few percent
 during the draws.
 
+=== Result
+
+#figure(
+  image("figures/llc-over-time-M24.png", width: 100%),
+  caption: [LLC over pre-training for $M = 24$. Error bars: standard deviation
+    over the 8 chains. Dotted line: $tcrit(24)$; circle: the checkpoint nearest
+    it.],
+)
+
+The LLC is flat at about 100 for the first 200 steps, then roughly triples to a
+peak of 311 at step 10k, about four times $tcrit(24)$. It then falls steadily to
+195 at step 150k, 37% below the peak. The chains agree to within 10% of the LLC
+at every checkpoint. At steps 100k and 150k the traces still rise by 5 to 8%
+during the draws, so those two values are probably slight underestimates.
+
 == Results: full model
 
 `configs/full-model.toml`: 2.65M model, $M = 16, 24, 32, 46, 64, 90$, all 2203
