@@ -37,7 +37,8 @@ How this differs from the proposal:
 - 6 task diversities, $M = 16, 24, 32, 46, 64, 90$ (the proposal planned 5;
   Carroll uses 24).
 - Fine-tuning uses $M$ new tasks, not $N < M$.
-- LLC estimation was added, on 30 log-spaced checkpoints per run.
+- LLC estimation was added, over pre-training for $M = 24$ (20 log-spaced
+  checkpoints).
 
 == Status
 

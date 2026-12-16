@@ -90,8 +90,8 @@ On Modal, for `configs/full-model.toml` (at most 4 GPUs at once):
 ```sh
 modal deploy modal_llc.py                    # after every code change
 modal run modal_llc.py::calibrate            # SGLD grid sweep on pilots
-modal run modal_llc.py::over_time --M 46     # 30 log-spaced checkpoints
-modal run modal_llc.py::download --what calibration   # or --what M46
+modal run modal_llc.py::over_time --m 24     # 20 log-spaced checkpoints
+modal run modal_llc.py::download --what calibration   # or --what M24
 uv run python plot_llc_calibration.py runs/llc-calibration
 uv run python plot_llc_over_time.py runs/full-model
 ```

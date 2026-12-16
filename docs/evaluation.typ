@@ -200,31 +200,20 @@ tasks are forgotten.
 
 == LLC over pre-training
 
-For each of the six $M$ values, we plot the LLC over pre-training. The LLC gives
-a more direct view of the ridge-to-memorization transition than the rise and
-fall of the $DD^((infinity))$ loss.
+We plot the LLC over pre-training for $M = 24$. The LLC gives a more direct view
+of the ridge-to-memorization transition than the rise and fall of the
+$DD^((infinity))$ loss. The other values of $M$ are left out to save compute.
 
-For each $M$, we use 30 checkpoints log-spaced from step 100 to step 150k,
-taking the nearest saved checkpoint to each target step. That makes 180 LLC
-estimates in total.
+We use 20 checkpoints log-spaced from step 100 to step 150k, taking the nearest
+saved checkpoint to each target step, and Carroll's SGLD setting (table above)
+for all of them. Every loss trace is saved, so any point can be checked
+afterward.
 
-The LLC estimate depends on the SGLD settings, so every estimate must use the
-same settings to be comparable across time and across $M$. We pick those
-settings once, with a grid sweep over step size $epsilon$ and $n beta$ on pilot
-checkpoints taken early, mid and late in training for several $M$ values. We
-choose the setting whose loss traces rise and then plateau cleanly, with the
-chains in agreement, on all pilots. Everything else stays as in Carroll App.
-F.3.
+The plot shows LLC against training step on a log x-axis, in the color of
+$M = 24$ in the $DD^((infinity))$ figure, with $tcrit(24)$ marked.
 
-We estimate the LLC at all 180 checkpoints with that one setting, and save every
-loss trace so any point can be checked afterward.
-
-The plot shows LLC against training step on a log x-axis, one curve per $M$,
-colored the same way as the existing $DD^((infinity))$ figure, with each $M$'s
-critical time marked.
-
-Each estimate takes about 10 minutes on one L40S (about \$0.35), so the 180
-estimates cost about \$63.
+Each estimate takes about 10 minutes on one L40S (about \$0.35), so the 20
+estimates cost about \$7.
 
 === Calibration
 
@@ -241,20 +230,24 @@ are $M = 16$ and $M = 90$ at steps 500 (before the $DD^((infinity))$ minimum),
     Carroll Fig. F.1.],
 )
 
-No grid point plateaus cleanly on every pilot. At steps 500 and 5000 the LLC
-levels off in $epsilon$ between $10^(-5)$ and $3 times 10^(-5)$ for $n beta <=
-100$, and $epsilon = 10^(-4)$ makes chains disagree or diverge. At step 150k the
-LLC keeps growing with $epsilon$, because with 1500 steps the traces are still
-rising for every $n beta >= 30$. Only $n beta = 10$, $epsilon = 10^(-4)$
-plateaus on all six pilots, but it is the hottest posterior in the grid: its
-chains climb to a batch loss of about 15, and its LLC barely changes between
-checkpoints (76 to 130). Carroll's rule prefers the largest stable $n beta$.
+No grid point plateaus cleanly on every pilot. At step 5000 the LLC nearly
+levels off between $epsilon = 10^(-5)$ and $3 times 10^(-5)$ for $n beta <= 100$
+(it rises 8 to 11% at $n beta = 30$). At step 500 it still rises about 30% over
+the same range. At $epsilon = 10^(-4)$ the chains disagree, spike or diverge. At
+step 150k the LLC keeps growing with $epsilon$, because with 1500 steps the
+traces are still rising for every $n beta >= 30$. Only $n beta = 10$,
+$epsilon = 10^(-4)$ plateaus on all six pilots, but it is the hottest posterior
+in the grid: its chains climb to a batch loss of about 15, and its LLC barely
+changes between checkpoints (76 to 130).
 
 We therefore keep Carroll's setting ($n beta = 30$, $epsilon = 5 times
-10^(-5)$, 2500 burn-in and 1500 draws). It sits at the largest stable $epsilon$
-for early checkpoints, and with the full burn-in the final checkpoint also
-levels off. On $M = 46$ at steps 500, 4400 and 150k, the 8 chains give LLCs of
-144, 250 and 210, with a standard deviation over chains of about 8.
+10^(-5)$, 2500 burn-in and 1500 draws). Its $epsilon$ lies between the last
+well-behaved grid value ($3 times 10^(-5)$) and the first unstable one
+($10^(-4)$), so the sweep neither confirms nor rules it out. With the full
+burn-in, its traces level off on $M = 46$ at steps 500, 4400 and 150k. The LLCs
+there are 144, 250 and 210, and the standard deviation over the 8 chains is
+6.5%, 3.4% and 1.5% of the LLC. The step-500 traces still drift by a few percent
+during the draws.
 
 == Results: full model
 

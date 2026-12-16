@@ -3,8 +3,8 @@ LLC estimates for the full-model runs on Modal (spec: docs/evaluation.typ).
 
     modal deploy modal_llc.py
     modal run modal_llc.py::calibrate             # SGLD grid sweep on pilots
-    modal run modal_llc.py::over_time --M 46      # LLC over pre-training
-    modal run modal_llc.py::download --what calibration   (or --what M46)
+    modal run modal_llc.py::over_time --m 24      # LLC over pre-training
+    modal run modal_llc.py::download --what calibration   (or --what M24)
 
 Checkpoints are read from the Modal Volume `icl-runs` (full-model/M{M}/). Each
 job runs on one GPU and at most MAX_GPUS run at once. `calibrate` and
@@ -43,7 +43,7 @@ CAL_DRAWS: int = 1000
 CAL_PILOTS: list[tuple[int, int]] = [
     (M, t) for M in (16, 90) for t in (500, 5000, 150000)
 ]
-NUM_OVER_TIME: int = 30  # log-spaced checkpoints from step 100 to 150k
+NUM_OVER_TIME: int = 20  # log-spaced checkpoints from step 100 to 150k
 
 app = modal.App("icl-llc")
 volume = modal.Volume.from_name("icl-runs")
@@ -215,8 +215,8 @@ def calibrate() -> None:
 
 
 @app.local_entrypoint()
-def over_time(M: int) -> None:
-    _spawn("run_over_time", M)
+def over_time(m: int) -> None:
+    _spawn("run_over_time", m)
 
 
 @app.local_entrypoint()
