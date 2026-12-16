@@ -71,7 +71,22 @@ Safe to run during training.
 
 ```sh
 uv run python pca.py runs/first-test            # [--fit all|log] [--v 4]
-uv run python plot_pca.py runs/first-test
+uv run python plot_pca.py runs/first-test       # [out.png]
+```
+
+Fine-tuning runs are projected onto the pre-training basis, not refit:
+
+```sh
+uv run python pca.py runs/full-model --project runs/full-model-finetune
+uv run python plot_pca_finetune.py runs/full-model runs/full-model-finetune  # [prefix]
+```
+
+On Modal, for `configs/full-model.toml` and its fine-tuning runs (CPU only):
+
+```sh
+modal deploy modal_pca.py
+modal run modal_pca.py::start      # predictions, fit, projection
+modal run modal_pca.py::download   # pca.npz, pca_projected.npz, eval.csv
 ```
 
 == LLC

@@ -1,6 +1,7 @@
 """Joint trajectory PCA over a sweep (spec: docs/pca.typ).
 
 Usage: uv run python pca.py runs/<name> [--fit all|log] [--v 4]
+       uv run python pca.py runs/<name> --project runs/<finetune name>
 
 1. Per run: predictions of every checkpoint on D(1), saved to
    <run>/preds_1.npz (steps, preds of shape (checkpoints, B*K)). Rerun-safe
@@ -8,6 +9,14 @@ Usage: uv run python pca.py runs/<name> [--fit all|log] [--v 4]
 2. Per sweep: stack all runs' rows, fit PCA on the rows chosen by --fit
    (all checkpoints, or only the log-spaced ones), project every row, and save
    runs/<name>/pca.npz. Plot with plot_pca.py.
+3. With --project: project every checkpoint of another sweep (the fine-tuning
+   runs) onto that basis without refitting, and save
+   runs/<finetune name>/pca_projected.npz. Plot with plot_pca_finetune.py.
+
+Both files also hold each row's residual (fraction of its centered feature
+vector outside the kept PCs), the projections of the ridge and dMMSE_M
+predictors on D(1) (Carroll Sec. 4.2; not part of the fit), and each row's RMS
+distance to those predictors in the full feature space.
 """
 
 import argparse
@@ -94,6 +103,78 @@ def fit_pca(X: np.ndarray, v: int) -> PCA:
     return PCA(mean, comps, explained)
 
 
+def residual(pca: PCA, X: np.ndarray) -> np.ndarray:
+    """Fraction of each row's squared norm, after centering with the fit's
+    mean, that lies outside the top-v components."""
+    Xc = X.astype(np.float64) - pca.mean
+    total = (Xc**2).sum(axis=1)
+    inside = (pca.project(X) ** 2).sum(axis=1)
+    return 1 - inside / total
+
+
+def ridge_preds(
+    xs: torch.Tensor, ys: torch.Tensor, sigma2: float
+) -> np.ndarray:
+    """Ridge (Carroll eq. 5) on every prefix, as one row like predict_run's:
+    yhat_k = x_k . (X^T X + sigma2 I)^-1 X^T Y over the first k-1 examples."""
+    B, K, d = xs.shape
+    xs, ys = xs.double(), ys.double()
+    out = torch.zeros(B, K, dtype=torch.float64)
+    for k in range(1, K):
+        X, Y = xs[:, :k], ys[:, :k]
+        A = X.transpose(1, 2) @ X + sigma2 * torch.eye(d, dtype=torch.float64)
+        t = torch.linalg.solve(A, X.transpose(1, 2) @ Y)  # (B, d, 1)
+        out[:, k] = (xs[:, k : k + 1] @ t)[:, 0, 0]
+    return out.reshape(-1).numpy()
+
+
+def dmmse_preds(
+    xs: torch.Tensor, ys: torch.Tensor, tasks: torch.Tensor, sigma2: float
+) -> np.ndarray:
+    """dMMSE over `tasks` (Carroll eq. 4) on every prefix: the posterior mean
+    task under a uniform prior on `tasks`, dotted with x_k."""
+    xs, ys, tasks = xs.double(), ys.double(), tasks.double()
+    proj = xs @ tasks.T  # (B, K, M): x_j . t_m
+    sq = (ys - proj) ** 2  # (B, K, M)
+    before = torch.cumsum(sq, dim=1) - sq  # errors on examples 1..k-1
+    w = torch.softmax(-before / (2 * sigma2), dim=2)
+    return (w * proj).sum(dim=2).reshape(-1).numpy()
+
+
+def baselines(cfg: Config, Ms: list[int]) -> dict[str, np.ndarray]:
+    """Rows for ridge and, per M, dMMSE_M over the pre-training tasks
+    ("dmmse_M") and, where cfg fine-tunes, over the new tasks ("dmmse_new_M").
+    """
+    xs, ys = d1_inputs(cfg)
+    rows = {"ridge": ridge_preds(xs, ys, cfg.sigma2)}
+    old = data.make_task_array(cfg)
+    new = data.make_new_task_array(cfg) if cfg.finetune_from else None
+    for M in Ms:
+        rows[f"dmmse_{M}"] = dmmse_preds(xs, ys, old[:M], cfg.sigma2)
+        if new is not None:
+            rows[f"dmmse_new_{M}"] = dmmse_preds(xs, ys, new[:M], cfg.sigma2)
+    return rows
+
+
+def project_baselines(
+    pca: PCA, rows: dict[str, np.ndarray], X: np.ndarray
+) -> dict[str, np.ndarray]:
+    """{"base_names", "base_pc", "base_residual", "base_dist"} for np.savez.
+    base_dist[i, j] is the RMS difference between checkpoint row X[i] and
+    baseline j over all B*K predictions, measured in the full feature space
+    (not the PCs)."""
+    names = sorted(rows)
+    Y = np.stack([rows[n] for n in names])
+    X = X.astype(np.float64)
+    sq = (X**2).sum(1)[:, None] + (Y**2).sum(1)[None] - 2 * X @ Y.T
+    return {
+        "base_names": np.array(names),
+        "base_pc": pca.project(Y),
+        "base_residual": residual(pca, Y),
+        "base_dist": np.sqrt(np.maximum(sq, 0) / X.shape[1]),
+    }
+
+
 def check_same_settings(cfgs: list[Config]) -> None:
     """Runs must differ only in M, so they share the identical D(1)."""
     base = cfgs[0]
@@ -130,14 +211,59 @@ def sweep_pca(sweep: Path, fit: str, v: int) -> Path:
         M=M_col,
         step=step_col,
         pc=pca.project(X),  # (rows, v)
+        residual=residual(pca, X),
         fit_rows=fit_rows,
         mean=pca.mean,
         components=pca.components,
         explained=pca.explained,
         fit=fit,
+        **project_baselines(
+            pca, baselines(cfgs[0], [c.Ms[0] for c in cfgs]), X
+        ),
     )
     ev = ", ".join(f"{e:.3f}" for e in pca.explained)
     print(f"{len(X)} rows ({fit_rows.sum()} fit), explained: {ev} ({out})")
+    return out
+
+
+def load_pca(path: Path) -> PCA:
+    f = np.load(path)
+    return PCA(f["mean"], f["components"], f["explained"])
+
+
+def project_sweep(sweep: Path, other: Path) -> Path:
+    """Project every checkpoint of the runs in `other` onto the PCA basis in
+    sweep/pca.npz (no refit). The runs must share sweep's D(1)."""
+    pca = load_pca(sweep / "pca.npz")
+    base_cfg = Config.load_json(run_dirs(sweep)[0] / "config.json")
+    xs0, ys0 = d1_inputs(base_cfg)
+    runs = run_dirs(other)
+    cfgs = [Config.load_json(r / "config.json") for r in runs]
+    Ms, steps, pcs, res, preds = [], [], [], [], []
+    for run, cfg in zip(runs, cfgs):
+        xs, ys = d1_inputs(cfg)
+        if not (torch.equal(xs, xs0) and torch.equal(ys, ys0)):
+            raise SystemExit(f"{run} has a different D(1) from {sweep}")
+        s, p = predict_run(run)
+        Ms.append(np.full(len(s), cfg.Ms[0]))
+        steps.append(s)
+        pcs.append(pca.project(p))
+        res.append(residual(pca, p))
+        preds.append(p)
+    out = other / "pca_projected.npz"
+    np.savez(
+        out,
+        M=np.concatenate(Ms),
+        step=np.concatenate(steps),
+        pc=np.vstack(pcs),
+        residual=np.concatenate(res),
+        explained=pca.explained,
+        basis=str(sweep),
+        **project_baselines(
+            pca, baselines(cfgs[0], [c.Ms[0] for c in cfgs]), np.vstack(preds)
+        ),
+    )
+    print(f"{sum(map(len, steps))} rows projected onto {sweep} ({out})")
     return out
 
 
@@ -151,8 +277,16 @@ def main() -> None:
         help="checkpoints the PCA is fit on (all are projected)",
     )
     p.add_argument("--v", type=int, default=4, help="components to keep")
+    p.add_argument(
+        "--project",
+        type=Path,
+        help="instead of fitting, project this sweep onto sweep/pca.npz",
+    )
     args = p.parse_args()
-    sweep_pca(args.sweep, args.fit, args.v)
+    if args.project:
+        project_sweep(args.sweep, args.project)
+    else:
+        sweep_pca(args.sweep, args.fit, args.v)
 
 
 if __name__ == "__main__":

@@ -1,11 +1,13 @@
 """Plot a sweep's pca.npz (from pca.py): PC1 vs PC2 per M, and each PC vs step.
 
-Usage: uv run python plot_pca.py runs/<name>
+Usage: uv run python plot_pca.py runs/<name> [out.png]
 
 Raw curves are faint; bold curves are smoothed with the same Gaussian in
 log10(step) as the loss curves (eval.smooth), applied per run and per PC after
 the PCA, as in Carroll App. D. Dots mark t_crit(M) on the smoothed curves where
-the run has an eval.csv (from eval.py).
+the run has an eval.csv (from eval.py). In the PC1-PC2 plane, ridge (square)
+and each dMMSE_M (diamond) are projected as in Carroll Fig. 1. Saved to out.png
+if given, else shown.
 """
 
 import sys
@@ -57,6 +59,12 @@ def main() -> None:
             for i, ax in enumerate(over_time):
                 ax.plot(tc, sm[j, i], "o", ms=7, color=c, mec="black", zorder=5)
 
+    if "base_names" in f:
+        base = dict(zip(f["base_names"].tolist(), f["base_pc"]))
+        plane.plot(*base["ridge"][:2], "s", ms=9, color="black", label="ridge")
+        for m, c in zip(Ms, colors):
+            plane.plot(*base[f"dmmse_{m}"][:2], "D", ms=8, color=c, mec="black")
+        plane.plot([], [], "D", color="gray", mec="black", label="dMMSE_M")
     plane.set_xlabel(f"PC1 ({explained[0]:.1%})")
     plane.set_ylabel(f"PC2 ({explained[1]:.1%})")
     plane.set_title(f"{sweep} (fit: {f['fit']}; x = first ckpt, o = t_crit)")
@@ -70,7 +78,10 @@ def main() -> None:
         ax.grid(True, which="both", alpha=0.3)
     over_time[-1].set_xlabel("Time t (steps)")
     fig.tight_layout()
-    plt.show()
+    if len(sys.argv) > 2:
+        fig.savefig(sys.argv[2], dpi=150, bbox_inches="tight")
+    else:
+        plt.show()
 
 
 if __name__ == "__main__":
