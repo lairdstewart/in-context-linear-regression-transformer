@@ -327,3 +327,63 @@ checkpoints per run (trained 2026-12-15 on Modal).
   caption: [Critical times. Carroll's are from their App. B.2 table; they use a
     different smoothing kernel (see above).],
 )
+
+== Distance to ridge and dMMSE over training
+
+Method in @distance. Pre-training is measured on $DD^((1))$, fine-tuning on
+$DD^((1))_"new"$ (run 2026-12-17 on Modal, CPU only).
+
+#figure(
+  image("figures/full-model-distance.png", width: 100%),
+  caption: [L2 distance of each checkpoint's predictions to ridge (solid) and to
+    dMMSE#sub[$M$] (dashed), raw (faint) and smoothed, with $tcrit(M)$. Left:
+    pre-training on $DD^((1))$, dMMSE over the pre-training tasks. Right:
+    fine-tuning on $DD^((1))_"new"$, dMMSE over the new tasks. Compare Carroll
+    Fig. 1 (bottom left).],
+)
+
+#figure(
+  image("figures/full-model-distance-tcrit.png", width: 100%),
+  caption: [Fine-tuning: L2 distance on $DD^((1))_"new"$ from each checkpoint to
+    the same $M$'s pre-training checkpoint at $tcrit(M)$, with fine-tuning's
+    $tcrit(M)$.],
+)
+
+#figure(
+  table(
+    columns: 7,
+    [$M$], [16], [24], [32], [46], [64], [90],
+    [Pre-training, closest to ridge ($DD^((1))$)],
+    [97],
+    [97],
+    [85],
+    [78],
+    [69],
+    [68],
+
+    [Pre-training $tcrit(M)$ checkpoint to ridge ($DD^((1))_"new"$)],
+    [108],
+    [100],
+    [90],
+    [81],
+    [72],
+    [75],
+
+    [Fine-tuning, closest to ridge ($DD^((1))_"new"$)],
+    [97],
+    [96],
+    [93],
+    [89],
+    [83],
+    [82],
+
+    [Fine-tuning, closest to the pre-training $tcrit(M)$ checkpoint],
+    [128],
+    [116],
+    [106],
+    [101],
+    [86],
+    [86],
+  ),
+  caption: [Minima of the smoothed curves (L2 distance).],
+)
