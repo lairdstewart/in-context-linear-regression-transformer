@@ -48,32 +48,45 @@ def read_preds(path: Path) -> dict[int, np.ndarray]:
     return {int(s): p for s, p in zip(f["steps"], f["preds"])}
 
 
-def predict_run(run: Path) -> tuple[np.ndarray, np.ndarray]:
+def predict_run(
+    run: Path,
+    inputs: tuple[torch.Tensor, torch.Tensor] | None = None,
+    name: str = "preds_1.npz",
+    only: list[int] | None = None,
+) -> tuple[np.ndarray, np.ndarray]:
     """Predictions on D(1) for every checkpoint of `run`, cached in
     preds_1.npz. Returns steps (n,) and preds (n, B*K), sorted by step.
 
     Row layout: sequence-major, i.e. preds[i, b*K + k] = yhat_{k+1} of
     sequence b.
+
+    `inputs` (xs, ys) and `name` replace D(1) and the cache file; `only`
+    restricts to those checkpoint steps.
     """
     cfg = Config.load_json(run / "config.json")
-    path = run / "preds_1.npz"
+    path = run / name
     rows = read_preds(path)
     todo = [
         p
         for p in sorted((run / "checkpoints").glob("step-*.pt"), key=ckpt_step)
-        if ckpt_step(p) not in rows
+        if ckpt_step(p) not in rows and (only is None or ckpt_step(p) in only)
     ]
     if todo:
-        xs, ys = d1_inputs(cfg)
+        xs, ys = d1_inputs(cfg) if inputs is None else inputs
         model = make_model(cfg).eval()  # CPU, as in eval.py
         for p in tqdm(todo, desc=f"M={cfg.Ms[0]}", dynamic_ncols=True):
             model.load_state_dict(torch.load(p, map_location="cpu"))
             with torch.no_grad():
                 rows[ckpt_step(p)] = model(xs, ys).reshape(-1).numpy()
-    steps = np.array(sorted(rows))
+    steps = np.array(sorted(s for s in rows if only is None or s in only))
     preds = np.stack([rows[s] for s in steps]).astype(np.float32)
     if todo:
-        np.savez(path, steps=steps, preds=preds)
+        all_steps = np.array(sorted(rows))
+        np.savez(
+            path,
+            steps=all_steps,
+            preds=np.stack([rows[s] for s in all_steps]).astype(np.float32),
+        )
     return steps, preds
 
 

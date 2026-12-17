@@ -52,5 +52,37 @@ over a whole sweep, since it needs every $M$ at once (`pca.npz` in the sweep
 directory). It can be fit on all of $C$ or only the log-spaced steps; either way
 every checkpoint is projected.
 
+== Distance to ridge and dMMSE <distance>
+
+PC2 tracks ridge vs. dMMSE only approximately, and fine-tuning has a large
+component outside the pre-training PCs. Since the axis of interest is known, we
+also measure it directly: the L2 distance between a checkpoint's prediction
+vector and an idealized predictor $g$ encoded the same way,
+$
+  Delta(w, g) = norm(f(DD, w) - g(DD))_2 .
+$
+Carroll Fig. 1 (bottom left) shows this only at $tcrit(M)$ and at the end of
+training; we compute it at every checkpoint. The question is whether fine-tuning
+passes back through ridge, as close as pre-training did at $tcrit(M)$, or takes
+another route.
+
+Probe sets:
+
+- Pre-training: $DD^((1))$, as for the PCA.
+- Fine-tuning: $DD^((1))_"new"$, 512 sequences on the first new task, which
+  every fine-tuning task set contains. It has the same inputs and noise as
+  $DD^((1))$; only the task differs.
+
+Plots (log step, linear distance):
+
+- Two panels, pre-training on $DD^((1))$ and fine-tuning on $DD^((1))_"new"$.
+  Per $M$: distance to ridge and to dMMSE#sub[$M$] (over the pre-training tasks,
+  or the new tasks for fine-tuning), smoothed as above, with a dot at
+  $tcrit(M)$.
+- Fine-tuning only, on $DD^((1))_"new"$: per $M$, distance from each checkpoint
+  to that $M$'s pre-training checkpoint at $tcrit(M)$. A dip close to 0 means
+  fine-tuning passes back through the same point, not just equally close to
+  ridge.
+
 #todo[which $M$s go into one PCA; $v$ (Carroll: 2, and 4 in App. C.3); all of
   $C$ or only the log-spaced steps (Carroll App. C.4: this changes the result).]

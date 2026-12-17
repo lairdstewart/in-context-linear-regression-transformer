@@ -54,9 +54,14 @@ How to run things: see Running. All paths below are relative to `code/`.
     [`runs/<name>/pca.npz`],
     [Fine-tuning projected onto the pre-training PCA],
     [`runs/<finetune name>/pca_projected.npz`],
+    [Predictions on $DD^((1))_"new"$ (fine-tuning; pre-training at $tcrit(M)$
+      only)],
+    [`runs/<name>/M{M}/preds_1new.npz`],
+    [Distance to ridge, dMMSE and the pre-training $tcrit(M)$ checkpoint],
+    [`runs/<name>/distance.npz`],
     [Plots],
-    [Shown on screen; `plot_eval_sweep.py`, `plot_finetune.py`, `plot_pca.py`
-      and `plot_pca_finetune.py` can save PNGs],
+    [Shown on screen; `plot_eval_sweep.py`, `plot_finetune.py`, `plot_pca.py`,
+      `plot_pca_finetune.py` and `plot_distance.py` can save PNGs],
   ),
   caption: [Storage.],
 )
@@ -100,6 +105,8 @@ adding $M$s.
   fine-tuning checkpoints $->$ `pca_projected.npz`
 - `modal_pca.py`: predictions, PCA fit and projection for `full-model` and
   `full-model-finetune` on Modal
+- `distance.py`: `preds_1.npz` and fine-tuning checkpoints $->$ `distance.npz`
+  for both sweeps; `modal_distance.py`: the same on Modal
 - `llc.py`: one checkpoint $->$ `llc/step-XXXXXX.npz`; `sgld.py`: SGLD optimizer
   (from timaeus-research/icl)
 - `modal_llc.py`: SGLD calibration sweep and LLC over pre-training or
@@ -108,5 +115,5 @@ adding $M$s.
   sweep and for the LLC over pre-training or fine-tuning
 - `plot_eval.py`, `plot_loss.py`, `plot_llc_trace.py`: plots for one run;
   `plot_eval_sweep.py`, `plot_pca.py`: for a sweep; `plot_finetune.py`,
-  `plot_pca_finetune.py`: fine-tuning against pre-training
+  `plot_pca_finetune.py`, `plot_distance.py`: fine-tuning against pre-training
 - `tests/`: pytest suite

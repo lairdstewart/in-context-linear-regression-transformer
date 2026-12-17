@@ -89,6 +89,17 @@ modal run modal_pca.py::start      # predictions, fit, projection
 modal run modal_pca.py::download   # pca.npz, pca_projected.npz, eval.csv
 ```
 
+Distance to ridge and dMMSE (@distance), after `pca.py` has written
+`preds_1.npz`:
+
+```sh
+uv run python distance.py runs/full-model runs/full-model-finetune
+uv run python plot_distance.py runs/full-model runs/full-model-finetune  # [prefix]
+modal deploy modal_distance.py     # or on Modal (CPU only):
+modal run modal_distance.py::start
+modal run modal_distance.py::download   # distance.npz, eval.csv
+```
+
 == LLC
 
 Final checkpoint by default (`--step N` for another). About 32k SGLD steps per
