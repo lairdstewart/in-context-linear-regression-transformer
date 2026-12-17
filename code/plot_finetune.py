@@ -2,14 +2,18 @@
 
 Usage: uv run python plot_finetune.py runs/<pre> runs/<finetune> [prefix]
 
-Reads M*/eval.csv of both sweeps (from eval.py). Makes two figures, saved as
-<prefix>-dinf.png and <prefix>-losses.png if a prefix is given, else shown:
+Reads M*/eval.csv of both sweeps (from eval.py). Makes three figures, saved as
+<prefix>-dinf.png, <prefix>-losses.png and <prefix>-continued.png if a prefix
+is given, else shown:
 
 - dinf: smoothed D(inf) loss vs. step for every M, pre-training (left) and
   fine-tuning (right) on the same axes, with a dot at each t_crit. Colors match
   plot_eval_sweep.py.
 - losses: one panel per M, fine-tuning only: smoothed D(inf), D(M) on the
   original tasks and D(M) on the new tasks.
+- continued: the dinf figure on one log x-axis, fine-tuning step t plotted at
+  T + t, where T is the last pre-training step. Each phase is smoothed
+  separately.
 
 Dashed lines: the loss of predicting 0 on each eval set, the mean of y^2 over
 the set (one gray line for D(inf), which is the same set for every M).
@@ -112,10 +116,53 @@ def plot_losses(ft: Path, Ms: list[int]) -> plt.Figure:
     return fig
 
 
+def plot_continued(pre: Path, ft: Path, Ms: list[int]) -> plt.Figure:
+    colors = plt.cm.viridis(np.linspace(0, 0.9, len(Ms)))
+    fig, ax = plt.subplots(figsize=(10, 5.5))
+    T = 0.0
+    for m, c in zip(Ms, colors):
+        d_pre, d_ft = load(pre / f"M{m}"), load(ft / f"M{m}")
+        T = d_pre["step"][-1]
+        for i, (step, d) in enumerate(
+            ((d_pre["step"], d_pre), (T + d_ft["step"], d_ft))
+        ):
+            ys = smooth(d["step"], d["loss_inf"])
+            ax.plot(step, d["loss_inf"], lw=0.8, color=c, alpha=0.25)
+            ax.plot(
+                step, ys, lw=1.5, color=c, label=f"M={m}" if i == 0 else None
+            )
+            tc = d["is_tcrit"] == 1
+            ax.plot(step[tc], ys[tc], "o", ms=8, color=c, mec="black", zorder=3)
+    zero = zero_loss(Config.load_json(ft / f"M{Ms[0]}" / "config.json"), Ms[0])
+    ax.axhline(zero["loss_inf"], color="gray", lw=1, ls="--", label="predict 0")
+    ax.axvline(
+        T,
+        color="black",
+        lw=1,
+        ls=":",
+        label=f"fine-tuning starts ({T / 1000:.0f}k)",
+    )
+    ax.plot([], [], "o", color="gray", mec="black", label="t_crit(M)")
+    ax.set_xscale("log")
+    ax.set_xlabel("Total steps (pre-training, then fine-tuning)")
+    ax.set_ylabel("D(∞) loss")
+    ax.set_title(
+        "D(∞) loss, pre-training continued by fine-tuning on M new tasks"
+    )
+    ax.grid(True, which="both", alpha=0.3)
+    ax.legend(loc="lower left")
+    fig.tight_layout()
+    return fig
+
+
 def main() -> None:
     pre, ft = Path(sys.argv[1]), Path(sys.argv[2])
     Ms = sweep_Ms(ft)
-    figs = {"dinf": plot_dinf(pre, ft, Ms), "losses": plot_losses(ft, Ms)}
+    figs = {
+        "dinf": plot_dinf(pre, ft, Ms),
+        "losses": plot_losses(ft, Ms),
+        "continued": plot_continued(pre, ft, Ms),
+    }
     if len(sys.argv) > 3:
         for name, fig in figs.items():
             fig.savefig(

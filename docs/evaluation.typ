@@ -55,11 +55,12 @@ $M$ in a sweep on one figure (Carroll Fig. 1a), colored by $M$ as in
 `plot_pca.py`, with a dot at each $tcrit(M)$.
 
 `plot_finetune.py`: the same $DD^((infinity))$ plot for pre-training and
-fine-tuning side by side, and one panel per $M$ with the fine-tuning
-$DD^((infinity))$ loss and $DD^((M))$ loss on the original and the new tasks.
-Dashed lines mark the loss of predicting 0 on each eval set, the mean of $y_k^2$
-over the set. It differs between sets because it depends on the norms of their
-tasks (see Loss at initialization).
+fine-tuning side by side, the same curves continued on one axis (fine-tuning
+step $t$ at the last pre-training step plus $t$), and one panel per $M$ with the
+fine-tuning $DD^((infinity))$ loss and $DD^((M))$ loss on the original and the
+new tasks. Dashed lines mark the loss of predicting 0 on each eval set, the mean
+of $y_k^2$ over the set. It differs between sets because it depends on the norms
+of their tasks (see Loss at initialization).
 
 == Local learning coefficient (LLC)
 
@@ -141,6 +142,13 @@ setup). Every run stopped at the plateau rule, between 70k and 90k steps: 80k,
   caption: [$DD^((infinity))$ loss vs. step, pre-training (left, as in the
     previous figure) and fine-tuning (right), with $tcrit(M)$. Both phases count
     steps from their own start. Dashed: loss of predicting 0.],
+)
+
+#figure(
+  image("figures/full-model-finetune-continued.png", width: 100%),
+  caption: [The previous figure on one log $x$-axis: fine-tuning step $t$ is
+    plotted at 150k + $t$ (dotted line). Each phase is smoothed separately.
+    Dashed: loss of predicting 0.],
 )
 
 #figure(
