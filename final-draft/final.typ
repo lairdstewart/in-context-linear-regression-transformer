@@ -1,0 +1,280 @@
+/*
+You need to conduct a research project on machine learning. You may work
+individually or in pairs. All parts of the project are submitted by email to the
+instructor. This course is intended to prepare you for Ph.D.-level research in
+machine learning. Consequently, in terms of both scope and quality, your project
+should be appropriate for a strong conference in machine learning. Your project
+should engage with machine learning topics at methodological or low level (i.e.,
+it should do more than "just call APIs")
+
+The project report will be due on December 14, and is worth 25% of the final
+grade. Please summarize all your findings (empirical, algorithmic, theoretical)
+in a scientific report. We expect there is an introduction section, a background
+section, a main result section, and a conclusion section. Depending on your
+project, you may include an experimental section and/or discussion section.
+Please always give proper citations to prior work or results. Be precise and
+concise. We expect the report to be at most 8 pages (excluding references).
+*/
+
+#import "@preview/bloated-neurips:0.8.0": appendix, neurips2026
+
+#let affls = (
+  nyu: (institution: "NYU"),
+)
+
+#let authors = (
+  (name: "Laird Stewart", affl: "nyu", email: "lairdstewart@nyu.edu"),
+)
+
+#show: neurips2026.with(
+  title: [
+    Developmental interpretability of in-context linear regression transformers
+    under shifted task distribution
+  ],
+  authors: (authors, affls),
+  abstract: [
+    I ask how development of the internal structure of in-context linear
+    regression transformers varies under a shift in training data distribution
+    resembling supervised fine-tuning. I first summarize Hoogland et al.'s
+    in-context linear regression transformer and my "fine-tuning" extension. I
+    then analyze the transformer's development via loss and L2 distance between
+    model outputs and those of idealized regression and memorization algorithms.
+    Finally, I introduce the local learning coefficient and explore it as an
+    unsupervised alternative to the L2 distance metric. I find that XXX
+
+    _Under high-level guidance I used AI to implement all code and run the
+    training and analysis on rented GPUs. The experimental design, analysis
+    decisions, and written report are my own._
+  ],
+  bibliography: bibliography("refs.bib"),
+  accepted: none,
+  aux: (font: (family: ("Times New Roman",))),
+)
+
+// Let figures float to the top or bottom of a page so text fills the gaps.
+#set figure(placement: auto)
+
+= Introduction
+
+Some argue that understanding the relationship between the data distribution,
+loss landscape, and algorithmic structures in the learned model is central to AI
+alignment@lehalleur2025. A robust understanding of learning dynamics would allow
+developers to identify key structural changes in the algorithmic structures
+within the learned model (e.g., grokking) during training. This may enable the
+prediction and understanding of the emergence of dangerous capabilities. A
+theory of learning dynamics may also help analyze (historically non-robust
+@siddiqui2026) LLM unlearning techniques by identifying the "inverse" of these
+developmental structural shifts to understand what has been unlearned.
+
+In-context linear regression transformers offer a (testbed?) to explore these
+questions in a simpler setting. These models operate on a dictionary of real
+numbers and learn to predict, in-context, sequences of ${x,y}$ pairs drawn from
+a linear model with Gaussian noise. In this setting we know which algorithms the
+transformers will implement ex-ante and are (empowered?) to perform (direct
+causal experiments?) on the data distribution.
+
+= Setup
+
+== In-context Linear Regression Transformers
+
+The following is a summarization of Carroll et al.'s in-context linear
+regression transformer setting. See @carroll2025[Sec. 3] for more details.
+
+A sequence of ${bold(x),y}$ pairs, $S=(bold(x)_1, y_1, dots,
+  bold(x)_16,y_16)in (RR^8 times RR)^16$, is generated in three stages. First, a
+single latent task $bold(t)in RR^8$ is drawn uniformly from a collection
+$cal(T)_M={bold(t)_1,bold(t)_2, dots bold(t)_M}$ where $M$ is the task
+diversity. Second, 16 values of $bold(x)$ are sampled from $cal(N)(0, I_8)$.
+Third, 16 corresponding $y$ values are sampled from
+$cal(N)(bold(t)^T bold(x)_k, 0.125)$. To simplify later analysis, these
+collection of tasks are nested by construction, $cal(T)_1subset.eq cal(T)_2,
+subset.eq cal(T)_3, dots$. The model is trained on a dataset with a fixed task
+diversity collection $cal(T)_M$ and sequences are generated independently.
+
+Before feeding our $bold(x) in RR^8$ and $y in RR$ into to the model, we pad
+them into a 9-dimensional vector with zeroes: $[0, x]$ and $[y, 0 dots 0]$. The
+model's output shares this same format, and the corresponding $bold(x)$ and $y$
+values are extracted. The model uses learned, absolute positional embeddings.
+Details about the model architecture can be found in Appendix A.
+
+Given a dataset ${S^i}_(i=1)^N$, to calculate the empirical loss, define
+$S_(lt.eq k)^i eq.delta (bold(x)^i_1, y^i_1, dots bold(x)^i_(k-1),y^i_(k-1),bold(x)^i_k)$
+and average the squared error between each $y_i$ across the dataset:
+
+$
+  ell_N (f)=1/N 1/K sum_(i=1)^N sum_(j=1)^K (f(S^i_(lt.eq j))-y^i_k)^2
+$ <loss>
+
+where $f()$ is the transformer's extracted value of $y$.
+
+Empirically, we find the networks settle into one of two learned algorithms:
+memorization and ridge regression. In the former, the network memorizes the
+collection of tasks $cal(T)_M$ which were used to generate the training set and
+at inference time, learns an algorithm to find the task which best explains a
+sub-sequence $S_(lt.eq k)$. It then predicts $y_k=bold(t)^T x_k$ using that
+task. In the latter, the network does not memorize anything from the
+training-set, it only learns to perform ridge regression on the sub-sequence
+$S_(lt.eq k)$ to estimate the task. More details can be found in
+@carroll2025[Sec. 3]. They aren't of importance here, but I'll point out two
+broad ideas:
+
+First, because the memorization technique sees many sequences drawn from a given
+task $bold(t)_i$ during training, it can make a lower-variance estimate of
+$bold(t)_i$ than the ridge regression method can do with only 15 samples
+in-context. Therefore, for finite task diversity, with a large enough network,
+the memorization technique will have lower loss than the ridge method.
+
+Second, for a task diversity $M=1$, the memorization technique needs no estimate
+of $bold(t)$ in context and directly uses the single memorized task in its
+prediction. This is a "simpler" algorithm than ridge regression. At the other
+extreme, with $M=1000$, memorizing one thousand latent task vectors seems more
+"complex" than learning ridge-regression in context. Therefore, we should expect
+that for low task diversity (at the very least, $M=1$) the memorization
+technique is simpler, but at some intermediate task-diversity threshold, ridge
+will become simpler.
+
+
+== Research question and motivation
+
+Over the course of training, Raventós et al. @raventos2023 show that models
+trained on an intermediate task diversity will initially implement ridge
+regression before transitioning into the memorization.
+
+For the project of developmental interpretability to succeed, it must extend
+beyond pre-training to to fine tuning and post-training. The first part of this
+paper explores how the in-context regression testbed can be used to investigate
+learning dynamics during structured fine tuning. In particular, if we "fine
+tune" a model by training it on a new collection of tasks $cal(T)_M'$, does the
+model temporarily revert back to ridge-regression? If so, how quickly compared
+to pre-training?
+
+The second part of this paper applies the Local Learning Coefficient (LLC) to
+developmental analysis of the model. Carroll et al. use the LLC to evaluate the
+model at the end of, but not during, training. While it's mathematically
+imprecise to do so, some have found it (empirically?) useful in making
+categorizing the development of language models @wang2024.
+
+= "Finetuning" Developmental Interpretability
+
+== Loss
+
+Another benefit of owning the data distribution, is that we can directly access
+the "generalization" loss: in this case, performance on tasks $bold(t)_i$ not
+present in the training collection $cal(T)_M$. To estimate this loss, define
+$D^((infinity))eq.delta {S^i}_(i=1)^N$ where each sequence is generated using an
+i.i.d. task $bold(t) ~ cal(N)(0, I_D)$ (the $infinity$ here suggests an infinite
+task diversity). We then reuse @loss as the estimator for the generalization
+loss.
+
+== L2 Distance
+
+results
+
+= Local Learning Coefficient (LLC)
+
+== Motivating the LLC
+
+Consider the Bayesian posterior distribution of the network parameters:
+$p(w|D, H)=p(D|w, H)p(w|H)\/ p(D|H)$ where $D$ is our dataset and $H$ is our
+model (i.e., network architecture). The evidence, $P(D|H)$ can be viewed as a
+description of the accuracy/complexity tradeoff of a given model and is used in
+model comparison. For two models with equal loss, models with larger evidence
+are "simpler" and preferred in Bayesian model selection @mackay2003.
+
+todo: internal model comparison
+
+For a fixed model, $H$, we can calculate the empirical evidence by marginalizing
+across the weights: $p(D_n)=integral_W p(D_n|w)p(w) d w$. Given that
+$P(D_n|w)=product_(i=1)^n p(y_i|x_i,w)$ we can write the evidence using the
+negative log likelihood:
+$L_n (w) = -1/n sum_(i=1)^n log p(y_i|x_i, w)$.#footnote[Notice now, we are
+  working with the empirical dataset $D_n$ and I'm assuming $D_n$ is the
+  conditional data distribution $product p(y|x)$ rather than $product p(y,x)$.
+  The extra conditional $p(x)$ term would cancel out in the numerator and
+  denominator in Bayes rule and is traditionally left out.] And, for reasons
+that will become clear later, substitute $Delta(w):=L_n (w) -
+L_n (w^((0)))$ where $w^((0))$ is the global minimum of the loss:
+
+$
+  p(D)=integral_W e^(-n L_n (w))p(w) d w = e^(-n L_n (w^((0))))integral_W e^(-n Delta(w))p(w) d w
+$
+
+$Delta(w)$ is the "excess loss" of a set of parameters. Notice that when when
+$Delta(w)$ is near $0$, the integrand is 1, and when $Delta(w)$ is large, the
+integrand is 0. Assuming this volume is small enough that the prior $p(w)$ is
+constant over it, we can write the evidence as:
+$
+  p(D)approx e^(-n L_n (w^((0))))p(w^((0)))integral_({w: Delta(w) < 1/n}) d w
+$
+
+The integral is approximately the volume of weights which are
+near-optimal#footnote[This is Laplace's method of approximating integrals of the
+  form $integral_a^b e^(M f(x))$ @wikipedia-laplace]. To approximate this
+volume, we can take a Taylor expansion of $L_n (w)$ around $w^((0))$, and
+substitute it in to $Delta(w)$. The 0th order term, $L_n (w^((0)))$ cancels out
+with the $-L_n (w^((0)))$ from $Delta(w)$ and the first order term is 0 since,
+by assumption, $w^((0))$ is a local minimum. Drop the 3rd order and higher
+terms:
+
+$
+  Delta(w) = L_n (w) - L_n (w^((0))) approx 1/2 (w-w^((0)))^T J(w^((0))) (w-w^((0)))
+$
+
+Imagine $w$ is a scalar and $w^((0))$ is zero: $Delta(w)=a w^2$ where $a$ is a
+constant. The "volume" (i.e., length) where $Delta(w)<1/n$ is
+$2/sqrt(a n)prop n^(-1/2)$. Each additional dimension will multiply these
+lengths together, so the overall volume will be proportional to $n^(-d/2)$.
+Zooming back out, this shows that the evidence, up to a constant, is
+approximately $e^(-n L_n (w^((0)))) times n^(-d/2)$.#footnote[If you're familiar
+  with the Bayesian Information Criterion (BIC) this should look familiar
+  because the BIC is the negative log of the evidence in the limit of
+  $n arrow infinity$ and it is $"BIC"=n L_n (w^((0))) + d/2 log n$.] This
+justifies why, all else equal, a simpler model with fewer parameters will have a
+larger evidence. In this case, d/2 describes our model's complexity.
+
+This approximation assumed that the Hessian, $J$, of our log loss function was
+not singular. If it were singular, we could not justify multiplying the
+$n^(-1/2)$ lengths together. The Hessian of neural network's loss functions _is
+singular_, so the number of parameters, $d$ should not be used to describe the
+complexity of the model. SLT shows that this $d/2$ measure of complexity should
+be replaced by the learning coefficient, $lambda(w^((0)))$ @watanabe2009. The
+learning coefficient has the same interpretation as $d/2$ as well: it is the
+exponent which describes the volume of the set of near-optimal parameters:
+
+$
+  B(w^((0)), epsilon)={w | L(w)-L(w^((0)))<epsilon}, quad "Vol"(B(w^((0)),
+      epsilon))prop epsilon^(-lambda (w^((0))))
+$
+
+Therefore, the learning coefficient should be thought of as a measure of the
+complexity of a model, or its "effective parameter count".
+
+== The Local Learning Coefficient and Refined LLC
+
+Recall that $w^((0))$ was the global minimum of the loss function. Extended to
+any local minimum, $w^*$, this becomes the Local Learning Coefficient.#footnote(
+  [The estimator doesn't require $w^*$ is a minimum, so it can be calculated for
+    any $w$, but loses its theoretical meaning@wang2024[Section 3.3]],
+) The LLC can be empirically estimated as:
+
+$
+  hat(lambda)^"SGLD"(w^*) = n beta^*[1/T sum_(t=1)^T L_n (w_t) - L_n (w^*)]
+$
+
+where ${w_1, w_2, ... w_T}$ is a sequence of samples generated by Stochastic
+Gradient Langevin Dynamics (SGLD) over the tempered distribution:@lau2024
+
+$
+  p(w; w^*, beta, gamma) prop exp lr({ -n beta ell_n (w) - gamma / 2 norm(w - w^*)_2^2 })
+$
+
+== Bayesian Model Selection
+
+== Applying the LLC??
+
+mention how it only strictly derived for global and local minima
+
+
+= Next Steps/Takeaways
+
+
