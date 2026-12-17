@@ -110,14 +110,34 @@ where $f()$ is the transformer's extracted value of $y$.
 
 Empirically, we find the networks settle into one of two learned algorithms:
 memorization and ridge regression. In the former, the network memorizes the
-collection of tasks $cal(T)_M$ which were used to generate the training set and
-at inference time, learns an algorithm to find the task which best explains a
-sub-sequence $S_(lt.eq k)$. It then predicts $y_k=bold(t)^T x_k$ using that
-task. In the latter, the network does not memorize anything from the
-training-set, it only learns to perform ridge regression on the sub-sequence
-$S_(lt.eq k)$ to estimate the task. More details can be found in
-@carroll2025[Sec. 3]. They aren't of importance here, but I'll point out two
-broad ideas:
+collection of tasks $cal(T)_M={bold(t)_1, bold(t)_2, dots, bold(t)_M}$ which
+were used to generate the training set and at inference time, learns an
+algorithm to find the task which best explains a sub-sequence $S_(lt.eq k)$:
+
+$
+  hat(bold(t))^M_k=(sum_(m=1)^M exp(
+    -1/(2sigma^2) sum_(j=1)^(k-1)(y_j-bold(t)^T_m
+      x_j)^2
+  ) bold(t)_m
+  )/(sum_(m=1)^M exp(
+    -1/(2sigma^2) sum_(j=1)^(k-1)(y_j-bold(t)^T_m
+      x_j)^2
+  )
+  )
+$<memorization>
+
+It then predicts $y_k=bold(t)^T x_k$ using that task. In the latter, the network
+does not memorize anything from the training-set, it only learns to perform
+ridge regression on the sub-sequence $S_(lt.eq k)$ to estimate the task.
+
+$
+  hat(bold(t))^infinity_k=(X^T X+sigma^2 I_D)^(-1)X^T Y, quad X=(x_1^T, dots,
+    x_(k-1)^T), Y=(y_1, dots, y_(k-1))
+$<ridge>
+
+
+More details can be found in @carroll2025[Sec. 3]. They aren't of great
+importance here, but I'll point out two broad ideas:
 
 First, because the memorization technique sees many sequences drawn from a given
 task $bold(t)_i$ during training, it can make a lower-variance estimate of
@@ -170,25 +190,68 @@ loss.
 
 #figure(
   image("../docs/figures/full-model-finetune-dinf.png", width: 100%),
-  caption: [$DD^((infinity))$ loss vs. step, pre-training (left, as in the
-    previous figure) and fine-tuning (right), with $tcrit(M)$. Both phases count
-    steps from their own start. Dashed: loss of predicting 0.],
-)
+  caption: [Generalization loss on $D^((infinity))$ vs. training step.
+    Pre-training (left) and fine-tuning (right). Circles mark the minimum,
+    $tcrit(M)$. Dashed: loss of from 0. The models initially perform worse than
+    always predicting 0 because ???],
+) <side-by-side-loss>
+
+@side-by-side-loss shows the $D^(infinity)$ loss at each checkpoint during
+training and "fine-tuning". Each colored trajectory corresponds to a separate
+model trained with a unique task diversity. The left panel matches Carroll et
+al.'s findings@carroll2025. The point of minimum loss of each curve corresponds
+to their most "ridge like" internal state. Intermediate task diversities which
+exhibit this "transient ridge" phenomenon were chosen intentionally. The right
+panel shows the same loss during fine-tuning (note the x-axis' log scale
+resets). Three results emerge. First, each model does revert temporarily to a
+more general ridge-like solution. Second, this happens slightly sooner than
+during pre-training. Third, the generalization loss of the models with higher
+task distribution winds up lower after fine-tuning.
 
 #figure(
   image("../docs/figures/full-model-finetune-losses.png", width: 100%),
   caption: [Fine-tuning: smoothed $DD^((infinity))$ loss and $DD^((M))$ loss on
     the original and the new tasks. Dashed, same colors: loss of predicting 0 on
     each set.],
-)
+)<other-m-loss>
 
-todo: explain figure 1
-
-todo: explain figure 2
+@other-m-loss shows the generalization loss, training loss, and the empirical
+loss on the previous $M$ tasks during fine-tuning. Again, the models trained
+with higher task diversity wind up with lower generalization loss at the end of
+fine-tuning (look at the blue curve's starting and finishing position in the
+$M=64$ and $M=90$ plots). We observe catastrophic forgetting on the pre-training
+tasks for all task diversities.
 
 == L2 Distance
 
-results
+@side-by-side-loss shows the models temporarily implement a general algorithm,
+but cannot say what it is. We can directly measure how similar the model's
+internal algorithm is to the theoretical algorithms (@memorization, @ridge) by
+measuring the L2 distance between the outputs of the two. Construct the vector
+of predictions as
+$
+  (f(S^1),f(S^2),dots, f(S^N)) in RR^(N K) "where" f(S)eq.delta (f(S_(lt.eq 1)), f(S_(lt.eq
+      2)),dots,f(S_(lt.eq K))) in RR^K
+$
+
+and calculate the L2 distance between this vector generated from the transformer
+and the theoretical ridge and memorization algorithms.
+
+#figure(
+  image("../docs/figures/full-model-distance.png", width: 100%),
+  caption: [L2 distance of each checkpoint's predictions to ridge (solid) and to
+    memorization (dashed). Smoothed over raw values (faint). Circles indicate
+    the point of minimum generalization loss. Left: pre-training. Right:
+    fine-tuning. Distance evaluated tasks from $cal(T)_(16)$ and
+    $cal(T)_(16)^"new"$. Recall that the task collections are nested by
+    construction, so every model's training data includes the same first 16
+    tasks. This ensures like-to-like comparisons.
+  ],
+)<l2-distance>
+
+todo: explain @l2-distance weird how the min-generalization points aren't at the
+minimum of the ridge-regression during fine-tuning !?! not sure what is going on
+here.
 
 = Local Learning Coefficient (LLC)
 
