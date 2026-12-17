@@ -6,7 +6,7 @@
 
 #outline(depth: 2)
 
-// Start here: research goal, current plan vs. the proposal, status
+// start here: research goal, current plan vs. the proposal, status
 #include "overview.typ"
 // To-do checklist and GPU speed notes
 #include "plan.typ"
