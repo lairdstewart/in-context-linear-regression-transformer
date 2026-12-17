@@ -21,6 +21,7 @@ concise. We expect the report to be at most 8 pages (excluding references).
 #let affls = (
   nyu: (institution: "NYU"),
 )
+#let tcrit(m) = $t^"crit"_#m$
 
 #let authors = (
   (name: "Laird Stewart", affl: "nyu", email: "lairdstewart@nyu.edu"),
@@ -165,6 +166,25 @@ $D^((infinity))eq.delta {S^i}_(i=1)^N$ where each sequence is generated using an
 i.i.d. task $bold(t) ~ cal(N)(0, I_D)$ (the $infinity$ here suggests an infinite
 task diversity). We then reuse @loss as the estimator for the generalization
 loss.
+
+
+#figure(
+  image("../docs/figures/full-model-finetune-dinf.png", width: 100%),
+  caption: [$DD^((infinity))$ loss vs. step, pre-training (left, as in the
+    previous figure) and fine-tuning (right), with $tcrit(M)$. Both phases count
+    steps from their own start. Dashed: loss of predicting 0.],
+)
+
+#figure(
+  image("../docs/figures/full-model-finetune-losses.png", width: 100%),
+  caption: [Fine-tuning: smoothed $DD^((infinity))$ loss and $DD^((M))$ loss on
+    the original and the new tasks. Dashed, same colors: loss of predicting 0 on
+    each set.],
+)
+
+todo: explain figure 1
+
+todo: explain figure 2
 
 == L2 Distance
 
