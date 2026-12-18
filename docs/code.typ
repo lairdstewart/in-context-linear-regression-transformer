@@ -117,6 +117,8 @@ adding $M$s.
   fine-tuning on Modal
 - `plot_llc_calibration.py`, `plot_llc_over_time.py`: plots for the calibration
   sweep and for the LLC over pre-training or fine-tuning
+- `plot_llc_pretrain_finetune.py`: LLC over pre-training and fine-tuning side by
+  side for one $M$
 - `plot_eval.py`, `plot_loss.py`, `plot_llc_trace.py`: plots for one run;
   `plot_eval_sweep.py`, `plot_pca.py`: for a sweep; `plot_finetune.py`,
   `plot_pca_finetune.py`, `plot_distance.py`: fine-tuning against pre-training

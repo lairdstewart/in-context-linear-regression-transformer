@@ -137,4 +137,5 @@ modal run modal_llc.py::download --what calibration
 uv run python plot_llc_calibration.py runs/llc-calibration
 uv run python plot_llc_over_time.py runs/full-model
 uv run python plot_llc_over_time.py runs/full-model-finetune out.png "title"
+uv run python plot_llc_pretrain_finetune.py runs/full-model runs/full-model-finetune 24 out.png
 ```
