@@ -233,7 +233,8 @@ loss on the previous $M$ tasks during fine-tuning. Again, the models trained
 with higher task diversity wind up with lower generalization loss at the end of
 fine-tuning (look at the blue curve's starting and finishing position in the
 $M=64$ and $M=90$ plots). We observe catastrophic forgetting on the pre-training
-tasks for all task diversities.
+tasks for $M={16, 24, 32, 46}$. The models with larger task diversity maintain
+some generalization performance.
 
 == L2 Distance
 
@@ -282,8 +283,6 @@ $
   )phi(w)d w
 $
 
-
-// Side by side, each 60% of the text width (extends 10% into each margin).
 #figure(
   image("../docs/figures/llc-pretrain-finetune-M24.png", width: 100%),
   caption: [LLC over pre-training (left) and fine-tuning (right) for $M = 24$.
