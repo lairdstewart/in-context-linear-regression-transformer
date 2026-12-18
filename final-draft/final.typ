@@ -84,9 +84,9 @@ regression transformer setting. See @carroll2025[Sec. 3] for more details.
 A sequence of ${bold(x),y}$ pairs, $S=(bold(x)_1, y_1, dots,
   bold(x)_16,y_16)in (RR^8 times RR)^16$, is generated in three stages. First, a
 single latent task $bold(t)in RR^8$ is drawn uniformly from a collection
-$cal(T)_M={bold(t)_1,bold(t)_2, dots bold(t)_M}$ where $M$ is the task
-diversity. Second, 16 values of $bold(x)$ are sampled from $cal(N)(0, I_8)$.
-Third, 16 corresponding $y$ values are sampled from
+$cal(T)_M={bold(t)_1,bold(t)_2, dots bold(t)_M}$ where $M$ is the task diversity
+and $bold(t)_i tilde cal(N)(0, I_8)$. Second, 16 values of $bold(x)$ are sampled
+from $cal(N)(0, I_8)$. Third, 16 corresponding $y$ values are sampled from
 $cal(N)(bold(t)^T bold(x)_k, 0.125)$. To simplify later analysis, these
 collection of tasks are nested by construction, $cal(T)_1subset.eq cal(T)_2,
 subset.eq cal(T)_3, dots$. The model is trained on a dataset with a fixed task
@@ -103,7 +103,7 @@ $S_(lt.eq k)^i eq.delta (bold(x)^i_1, y^i_1, dots bold(x)^i_(k-1),y^i_(k-1),bold
 and average the squared error between each $y_i$ across the dataset:
 
 $
-  ell_N (f)=1/N 1/K sum_(i=1)^N sum_(j=1)^K (f(S^i_(lt.eq j))-y^i_k)^2
+  ell_N (f)=1/N 1/K sum_(i=1)^N sum_(j=1)^K (f(S^i_(lt.eq j))-y^i_j)^2
 $ <loss>
 
 where $f()$ is the transformer's extracted value of $y$.
@@ -175,7 +175,7 @@ model at the end of, but not during, training. While it's mathematically
 imprecise to do so, some have found it (empirically?) useful in making
 categorizing the development of language models @wang2024.
 
-= "Finetuning" Developmental Interpretability
+= Developmental Interpretability of "Fine-tuning"
 
 == Loss
 
@@ -242,20 +242,26 @@ and the theoretical ridge and memorization algorithms.
   caption: [L2 distance of each checkpoint's predictions to ridge (solid) and to
     memorization (dashed). Smoothed over raw values (faint). Circles indicate
     the point of minimum generalization loss. Left: pre-training. Right:
-    fine-tuning. Distance evaluated tasks from $cal(T)_(16)$ and
-    $cal(T)_(16)^"new"$. Recall that the task collections are nested by
+    fine-tuning. Distance evaluated tasks from $cal(T)_(1)$ and
+    $cal(T)_(1)^"new"$. Recall that the task collections are nested by
     construction, so every model's training data includes the same first 16
     tasks. This ensures like-to-like comparisons.
   ],
 )<l2-distance>
 
-todo: explain @l2-distance weird how the min-generalization points aren't at the
-minimum of the ridge-regression during fine-tuning !?! not sure what is going on
-here.
+@l2-distance shows the L2 distance between the models' output and the ridge
+(solid) and memorization (dashed) algorithms. As expected, the transient ridge
+phenomenon (is realized?) as a non-monotonic trajectory and the memorization L2
+trajectory terminates at its minimum. Notably, the ridge minimum L2 norm is not
+as small during fine-tuning as it is during training.
+
+TODO: surprise about critical points.
 
 = Local Learning Coefficient (LLC)
 
 == Motivating the LLC
+
+This section
 
 Consider the Bayesian posterior distribution of the network parameters:
 $p(w|D, H)=p(D|w, H)p(w|H)\/ p(D|H)$ where $D$ is our dataset and $H$ is our
