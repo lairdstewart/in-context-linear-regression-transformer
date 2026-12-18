@@ -336,8 +336,7 @@ $DD^((1))_"new"$ (run 2026-12-17 on Modal, CPU only).
 #figure(
   image("figures/full-model-distance.png", width: 100%),
   caption: [L2 distance of each checkpoint's predictions to ridge (solid) and to
-    memorization, dMMSE#sub[$M$] (dashed), raw (faint) and smoothed, with
-    $tcrit(M)$ (the minimum of the smoothed $DD^((infinity))$ loss). Left:
+    dMMSE#sub[$M$] (dashed), raw (faint) and smoothed, with $tcrit(M)$. Left:
     pre-training on $DD^((1))$, dMMSE over the pre-training tasks. Right:
     fine-tuning on $DD^((1))_"new"$, dMMSE over the new tasks. Compare Carroll
     Fig. 1 (bottom left).],
