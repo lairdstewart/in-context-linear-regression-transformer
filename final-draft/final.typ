@@ -16,6 +16,7 @@ Please always give proper citations to prior work or results. Be precise and
 concise. We expect the report to be at most 8 pages (excluding references).
 */
 
+#import "../docs/defs.typ": *
 #import "@preview/bloated-neurips:0.8.0": appendix, neurips2026
 
 #let affls = (
@@ -54,6 +55,9 @@ concise. We expect the report to be at most 8 pages (excluding references).
 
 // Let figures float to the top or bottom of a page so text fills the gaps.
 #set figure(placement: auto)
+
+// Color URL links blue (citations and cross-references stay black).
+#show link: it => if type(it.dest) == str { text(fill: blue, it) } else { it }
 
 = Introduction
 
@@ -367,3 +371,174 @@ mention how it only strictly derived for global and local minima
 = Next Steps/Takeaways
 
 
+
+#show: appendix
+
+// Keep appendix figures in place instead of floating.
+#set figure(placement: none)
+
+= Architecture & Training
+
+Carroll et al.'s @carroll2025 model is based on Hoogland et al.'s @hoogland2024.
+To reproduce Carroll's model faithfully, I refer to Carroll's appendix
+@carroll2025[Appendix A]. Where details are left unspecified (e.g., dropout,
+Adam $epsilon$, gradient clipping, and precision), I fall back to Hoogland and
+their codebase (#link(
+  "https://github.com/timaeus-research/icl",
+)[`github.com/timaeus-research/icl`] commit `5baf730`).
+
+== Architecture
+
+#figure(
+  spec(
+    (auto, auto, auto, auto),
+    ("Symbol", "Description", [2.65M], "Source"),
+    [],
+    [Transformer type],
+    [Decoder-only],
+    carroll,
+    [],
+    [LayerNorm placement],
+    [Pre-LN],
+    carroll,
+    [],
+    [Positional embedding],
+    [Learned],
+    carroll,
+    [],
+    [Positional embedding init.],
+    $"Unif"(-1/sqrt(2K), 1/sqrt(2K))$,
+    icl,
+    $L$,
+    [Layers],
+    [2],
+    carroll,
+    $H$,
+    [Attention heads],
+    [4],
+    carroll,
+    [],
+    [Head dimension ($#demb \/ H$)],
+    [128],
+    carroll,
+    $#demb$,
+    [Residual stream width],
+    [512],
+    carroll,
+    $#dmlp$,
+    [MLP hidden width],
+    [512],
+    carroll,
+    [],
+    [MLP activation],
+    [ReLU],
+    icl,
+    [],
+    [Attention mask],
+    [Causal],
+    icl,
+    [],
+    [Attention score scaling],
+    $1 \/ sqrt(#demb \/ H)$,
+    icl,
+    [],
+    [Bias on $Q, K, V$ projections],
+    [None],
+    icl,
+    [],
+    [Bias on token / pos. embeddings],
+    [None],
+    icl,
+    [],
+    [Bias on MLP and unembedding],
+    [Yes],
+    icl,
+    [],
+    [Attention output projection $W_O$],
+    [None],
+    [#carroll (derived)],
+    [],
+    [LayerNorm before unembedding],
+    [Yes],
+    icl,
+    $2K$,
+    [Context length (tokens)],
+    [32],
+    carroll,
+    $d$,
+    [Parameter count],
+    [2.65M],
+    [#carroll (derived)],
+  ),
+)
+
+== Training
+
+#figure(
+  spec(
+    (auto, auto, auto, auto),
+    ("Symbol", "Description", "Value", "Source"),
+    [],
+    [Loss],
+    [MSE, averaged over all $K$ positions],
+    carroll,
+    [],
+    [Optimizer],
+    [Adam],
+    carroll,
+    $beta_1, beta_2$,
+    [Adam decay rates],
+    [0.9, 0.999],
+    carroll,
+    $epsilon$,
+    [Adam epsilon],
+    $10^(-8)$,
+    icl,
+    $eta$,
+    [Maximum learning rate],
+    [0.003],
+    carroll,
+    [],
+    [Learning Rate],
+    $eta_t = eta min(1, (t - 1) \/ (50"k" - 1))$,
+    [#carroll],
+    [],
+    [Dropout],
+    [None],
+    icl,
+    $lambda_"wd"$,
+    [Weight decay],
+    [0],
+    carroll,
+    $#Btr$,
+    [Batch size],
+    [1024],
+    carroll,
+    $T$,
+    [Training steps],
+    [150,000],
+    carroll,
+    $N$,
+    [Training sequences (each used once)],
+    [153.6M],
+    carroll,
+    [],
+    [Gradient clipping],
+    [None],
+    icl,
+    [],
+    [Precision],
+    [fp32],
+    icl,
+    [],
+    [Initialization],
+    [PyTorch default, same for all $M$],
+    carroll,
+  ),
+)
+
+= Code
+
+Full codebase is available on Github (#link(
+  "https://github.com/lairdstewart/in-context-linear-regression-transformer/",
+)[link])
