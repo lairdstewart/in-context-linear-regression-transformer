@@ -203,7 +203,7 @@ loss.
     its expected value is 8.125 (see Appendix @d-inf). The loss curves start
     above the dotted line because the model initially predicts randomly which is
     punished by the loss:
-    $E(y-hat(y))^2]=E[y^2]+E[hat(y)^2]-2E[y hat(y)]approx 8.125 + E[hat(y)^2]$
+    $E[(y-hat(y))^2]=E[y^2]+E[hat(y)^2]-2E[y hat(y)]approx 8.125 + E[hat(y)^2]$
     (assuming $y$ and $hat(y)$ are initially uncorrelated, the last term is
     roughly 0)
   ],
@@ -266,114 +266,43 @@ phenomenon appears as a non-monotonic trajectory and the memorization L2
 trajectory terminates at its minimum. Notably, the ridge minimum L2 norm is not
 as small during fine-tuning as it is during training.
 
-= Local Learning Coefficient (LLC)
+== Local Learning Coefficient (LLC)
 
-== Motivating the LLC
+A third way to analyze the development of the model's internal structure is via
+its complexity.
 
-This section
-
-Consider the Bayesian posterior distribution of the network parameters:
-$p(w|D, H)=p(D|w, H)p(w|H)\/ p(D|H)$ where $D$ is our dataset and $H$ is our
-model (i.e., network architecture). The evidence, $P(D|H)$ can be viewed as a
-description of the accuracy/complexity tradeoff of a given model and is used in
-model comparison. For two models with equal loss, models with larger evidence
-are "simpler" and preferred in Bayesian model selection @mackay2003.
-
-todo: internal model comparison
-
-For a fixed model, $H$, we can calculate the empirical evidence by marginalizing
-across the weights: $p(D_n)=integral_W p(D_n|w)p(w) d w$. Given that
-$P(D_n|w)=product_(i=1)^n p(y_i|x_i,w)$ we can write the evidence using the
-negative log likelihood:
-$L_n (w) = -1/n sum_(i=1)^n log p(y_i|x_i, w)$.#footnote[Notice now, we are
-  working with the empirical dataset $D_n$ and I'm assuming $D_n$ is the
-  conditional data distribution $product p(y|x)$ rather than $product p(y,x)$.
-  The extra conditional $p(x)$ term would cancel out in the numerator and
-  denominator in Bayes rule and is traditionally left out.] And, for reasons
-that will become clear later, substitute $Delta(w):=L_n (w) -
-L_n (w^((0)))$ where $w^((0))$ is the global minimum of the loss:
+[chapter 28] shows how models can be compared by their evidence, but it can also
+be used to compare the posterior probability of neighborhoods of parameters
+within a single model
 
 $
-  p(D)=integral_W e^(-n L_n (w))p(w) d w = e^(-n L_n (w^((0))))integral_W e^(-n Delta(w))p(w) d w
+  p_n(cal(U)) = Z_n(cal(U))/Z_n(cal(W)),quad Z_n(X)=integral_X exp(
+    -n ell_n
+    (w)
+  )phi(w)d w
 $
 
-$Delta(w)$ is the "excess loss" of a set of parameters. Notice that when when
-$Delta(w)$ is near $0$, the integrand is 1, and when $Delta(w)$ is large, the
-integrand is 0. Assuming this volume is small enough that the prior $p(w)$ is
-constant over it, we can write the evidence as:
-$
-  p(D)approx e^(-n L_n (w^((0))))p(w^((0)))integral_({w: Delta(w) < 1/n}) d w
-$
 
-The integral is approximately the volume of weights which are
-near-optimal#footnote[This is Laplace's method of approximating integrals of the
-  form $integral_a^b e^(M f(x))$ @wikipedia-laplace]. To approximate this
-volume, we can take a Taylor expansion of $L_n (w)$ around $w^((0))$, and
-substitute it in to $Delta(w)$. The 0th order term, $L_n (w^((0)))$ cancels out
-with the $-L_n (w^((0)))$ from $Delta(w)$ and the first order term is 0 since,
-by assumption, $w^((0))$ is a local minimum. Drop the 3rd order and higher
-terms:
+// Side by side, each 60% of the text width (extends 10% into each margin).
+#figure(
+  grid(
+    columns: (1fr, 1fr),
+    column-gutter: 1em,
+    image("../docs/figures/llc-over-time-M24.png", width: 100%),
+    image("../docs/figures/llc-over-finetune-M24.png", width: 100%),
+  ),
+  caption: [LLC over pre-training (left) and fine-tuning (right) for $M = 24$.
+    Error bars: standard deviation over the 8 chains. Dotted line: $tcrit(24)$
+    of each phase; circle: the checkpoint nearest it.],
+)
 
-$
-  Delta(w) = L_n (w) - L_n (w^((0))) approx 1/2 (w-w^((0)))^top J(w^((0))) (w-w^((0)))
-$
+@llc[Appendix]
 
-Imagine $w$ is a scalar and $w^((0))$ is zero: $Delta(w)=a w^2$ where $a$ is a
-constant. The "volume" (i.e., length) where $Delta(w)<1/n$ is
-$2/sqrt(a n)prop n^(-1/2)$. Each additional dimension will multiply these
-lengths together, so the overall volume will be proportional to $n^(-d/2)$.
-Zooming back out, this shows that the evidence, up to a constant, is
-approximately $e^(-n L_n (w^((0)))) times n^(-d/2)$.#footnote[If you're familiar
-  with the Bayesian Information Criterion (BIC) this should look familiar
-  because the BIC is the negative log of the evidence in the limit of
-  $n arrow infinity$ and it is $"BIC"=n L_n (w^((0))) + d/2 log n$.] This
-justifies why, all else equal, a simpler model with fewer parameters will have a
-larger evidence. In this case, d/2 describes our model's complexity.
-
-This approximation assumed that the Hessian, $J$, of our log loss function was
-not singular. If it were singular, we could not justify multiplying the
-$n^(-1/2)$ lengths together. The Hessian of neural network's loss functions _is
-singular_, so the number of parameters, $d$ should not be used to describe the
-complexity of the model. SLT shows that this $d/2$ measure of complexity should
-be replaced by the learning coefficient, $lambda(w^((0)))$ @watanabe2009. The
-learning coefficient has the same interpretation as $d/2$ as well: it is the
-exponent which describes the volume of the set of near-optimal parameters:
-
-$
-  B(w^((0)), epsilon)={w | L(w)-L(w^((0)))<epsilon}, quad "Vol"(B(w^((0)),
-      epsilon))prop epsilon^(-lambda (w^((0))))
-$
-
-Therefore, the learning coefficient should be thought of as a measure of the
-complexity of a model, or its "effective parameter count".
-
-== The Local Learning Coefficient and Refined LLC
-
-Recall that $w^((0))$ was the global minimum of the loss function. Extended to
-any local minimum, $w^*$, this becomes the Local Learning Coefficient.#footnote(
-  [The estimator doesn't require $w^*$ is a minimum, so it can be calculated for
-    any $w$, but loses its theoretical meaning@wang2024[Section 3.3]],
-) The LLC can be empirically estimated as:
-
-$
-  hat(lambda)^"SGLD"(w^*) = n beta^*[1/T sum_(t=1)^top L_n (w_t) - L_n (w^*)]
-$
-
-where ${w_1, w_2, ... w_T}$ is a sequence of samples generated by Stochastic
-Gradient Langevin Dynamics (SGLD) over the tempered distribution:@lau2024
-
-$
-  p(w; w^*, beta, gamma) prop exp lr({ -n beta ell_n (w) - gamma / 2 norm(w - w^*)_2^2 })
-$
-
-== Bayesian Model Selection
-
-== Applying the LLC??
 
 mention how it only strictly derived for global and local minima
 
 
-= Next Steps/Takeaways
+= Conclusion
 
 
 
@@ -579,3 +508,103 @@ $ E[(bold(t)^top bold(x))^2] = sum_(i=1)^8 1 = 8 $
 
 Therefore $L_infinity = 8.125$
 
+= Motivation of the LLC<llc>
+
+The engineering of neural networks is frequentest: gradient descent finds a
+single parameter vector to be used at inference time. Constructing a Bayesian
+posterior distribution over weights is impractical because it would require
+sampling from many passes of gradient descent. However, we can still analyze our
+models in a Bayesian framework. The Local Learning Coefficient (LLC) is a value
+which appears in these analyses and is the central focus of Singular Learning
+Theory (SLT).
+
+Consider the Bayesian posterior distribution of the network parameters:
+$p(w|D, H)=p(D|w, H)p(w|H)\/ p(D|H)$ where $D$ is our dataset and $H$ is our
+model (i.e., network architecture). The evidence, $P(D|H)$ can be viewed as a
+description of the accuracy/complexity tradeoff of a given model and is used in
+model comparison. For two models with equal loss, models with larger evidence
+are "simpler" and preferred in Bayesian model selection @mackay2003.
+
+todo: internal model comparison
+
+For a fixed model, $H$, we can calculate the empirical evidence by marginalizing
+across the weights: $p(D_n)=integral_W p(D_n|w)p(w) d w$. Given that
+$P(D_n|w)=product_(i=1)^n p(y_i|x_i,w)$ we can write the evidence using the
+negative log likelihood:
+$L_n (w) = -1/n sum_(i=1)^n log p(y_i|x_i, w)$.#footnote[Notice now, we are
+  working with the empirical dataset $D_n$ and I'm assuming $D_n$ is the
+  conditional data distribution $product p(y|x)$ rather than $product p(y,x)$.
+  The extra conditional $p(x)$ term would cancel out in the numerator and
+  denominator in Bayes rule and is traditionally left out.] And, for reasons
+that will become clear later, substitute $Delta(w):=L_n (w) -
+L_n (w^((0)))$ where $w^((0))$ is the global minimum of the loss:
+
+$
+  p(D)=integral_W e^(-n L_n (w))p(w) d w = e^(-n L_n (w^((0))))integral_W e^(-n Delta(w))p(w) d w
+$
+
+$Delta(w)$ is the "excess loss" of a set of parameters. Notice that when when
+$Delta(w)$ is near $0$, the integrand is 1, and when $Delta(w)$ is large, the
+integrand is 0. Assuming this volume is small enough that the prior $p(w)$ is
+constant over it, we can write the evidence as:
+$
+  p(D)approx e^(-n L_n (w^((0))))p(w^((0)))integral_({w: Delta(w) < 1/n}) d w
+$
+
+The integral is approximately the volume of weights which are
+near-optimal#footnote[This is Laplace's method of approximating integrals of the
+  form $integral_a^b e^(M f(x))$ @wikipedia-laplace]. To approximate this
+volume, we can take a Taylor expansion of $L_n (w)$ around $w^((0))$, and
+substitute it in to $Delta(w)$. The 0th order term, $L_n (w^((0)))$ cancels out
+with the $-L_n (w^((0)))$ from $Delta(w)$ and the first order term is 0 since,
+by assumption, $w^((0))$ is a local minimum. Drop the 3rd order and higher
+terms:
+
+$
+  Delta(w) = L_n (w) - L_n (w^((0))) approx 1/2 (w-w^((0)))^top J(w^((0))) (w-w^((0)))
+$
+
+Imagine $w$ is a scalar and $w^((0))$ is zero: $Delta(w)=a w^2$ where $a$ is a
+constant. The "volume" (i.e., length) where $Delta(w)<1/n$ is
+$2/sqrt(a n)prop n^(-1/2)$. Each additional dimension will multiply these
+lengths together, so the overall volume will be proportional to $n^(-d/2)$.
+Zooming back out, this shows that the evidence, up to a constant, is
+approximately $e^(-n L_n (w^((0)))) times n^(-d/2)$.#footnote[If you're familiar
+  with the Bayesian Information Criterion (BIC) this should look familiar
+  because the BIC is the negative log of the evidence in the limit of
+  $n arrow infinity$ and it is $"BIC"=n L_n (w^((0))) + d/2 log n$.] This
+justifies why, all else equal, a simpler model with fewer parameters will have a
+larger evidence. In this case, d/2 describes our model's complexity.
+
+This approximation assumed that the Hessian, $J$, of our log loss function was
+not singular. If it were singular, we could not justify multiplying the
+$n^(-1/2)$ lengths together. The Hessian of neural network's loss functions _is
+singular_, so the number of parameters, $d$ should not be used to describe the
+complexity of the model. SLT shows that this $d/2$ measure of complexity should
+be replaced by the learning coefficient, $lambda(w^((0)))$ @watanabe2009. The
+learning coefficient has the same interpretation as $d/2$ as well: it is the
+exponent which describes the volume of the set of near-optimal parameters:
+
+$
+  B(w^((0)), epsilon)={w | L(w)-L(w^((0)))<epsilon}, quad "Vol"(B(w^((0)),
+      epsilon))prop epsilon^(-lambda (w^((0))))
+$
+
+Therefore, the learning coefficient should be thought of as a measure of the
+complexity of a model, or its "effective parameter count". Recall that $w^((0))$
+was the global minimum of the loss function. Extended to any local minimum,
+$w^*$, this becomes the Local Learning Coefficient.#footnote(
+  [The estimator doesn't require $w^*$ is a minimum, so it can be calculated for
+    any $w$, but loses its theoretical meaning@wang2024[Section 3.3]],
+) The LLC can be empirically estimated as:
+
+$
+  hat(lambda)^"SGLD"(w^*) = n beta^*[1/T sum_(t=1)^top L_n (w_t) - L_n (w^*)]
+$
+
+where ${w_1, w_2, ... w_T}$ is a sequence of samples generated by Stochastic
+Gradient Langevin Dynamics (SGLD) over the tempered distribution:@lau2024
+
+$
+  p(w; w^*, beta, gamma) prop exp lr({ -n beta ell_n (w) - gamma / 2 norm(w - w^*)_2^2 })
+$
