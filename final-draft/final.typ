@@ -285,12 +285,7 @@ $
 
 // Side by side, each 60% of the text width (extends 10% into each margin).
 #figure(
-  grid(
-    columns: (1fr, 1fr),
-    column-gutter: 1em,
-    image("../docs/figures/llc-over-time-M24.png", width: 100%),
-    image("../docs/figures/llc-over-finetune-M24.png", width: 100%),
-  ),
+  image("../docs/figures/llc-pretrain-finetune-M24.png", width: 100%),
   caption: [LLC over pre-training (left) and fine-tuning (right) for $M = 24$.
     Error bars: standard deviation over the 8 chains. Dotted line: $tcrit(24)$
     of each phase; circle: the checkpoint nearest it.],
