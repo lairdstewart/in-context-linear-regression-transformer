@@ -61,6 +61,8 @@ How to run things: see Running. All paths below are relative to `code/`.
     [`runs/<name>/distance.npz`],
     [Predictions on $DD^((M))$ / $DD^((M))_"new"$, distance over all $M$ tasks],
     [`runs/<name>/M{M}/preds_M{,new}.npz`, `runs/<name>/distance_M.npz`],
+    [Predictions on $DD^((infinity))$, distance on $DD^((infinity))$],
+    [`runs/<name>/M{M}/preds_inf.npz`, `runs/<name>/distance_inf.npz`],
     [Plots],
     [Shown on screen; `plot_eval_sweep.py`, `plot_finetune.py`, `plot_pca.py`,
       `plot_pca_finetune.py` and `plot_distance.py` can save PNGs],

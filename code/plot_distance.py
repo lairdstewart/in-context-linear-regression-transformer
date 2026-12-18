@@ -1,7 +1,7 @@
 """Plot distance to ridge and dMMSE over training (spec: docs/pca.typ).
 
 Usage: uv run python plot_distance.py runs/<pre> runs/<finetune> [prefix]
-       [--all-tasks]
+       [--all-tasks|--inf]
 
 Reads distance.npz from both sweeps (distance.py). Saves <prefix>.png and
 <prefix>-tcrit.png if a prefix is given, else shows them. Log step axis
@@ -11,7 +11,8 @@ Reads distance.npz from both sweeps (distance.py). Saves <prefix>.png and
   Per M, distance to ridge (solid) and to memorization, dMMSE_M (dashed;
   pre-training or new tasks), smoothed (bold) over raw (faint), dot at each run's t_crit.
 - With --all-tasks: the same two panels from distance_M.npz (each run's own
-  M tasks: D(M), D_new(M)), saved as <prefix>.png alone.
+  M tasks: D(M), D_new(M)), saved as <prefix>.png alone. With --inf, the
+  same from distance_inf.npz (both panels on D(inf)).
 - <prefix>-tcrit.png: per M, distance on D_new(1) from each fine-tuning
   checkpoint to that M's pre-training checkpoint at t_crit.
 """
@@ -56,10 +57,15 @@ def style(ax: plt.Axes, title: str) -> None:
 
 
 def main() -> None:
-    all_tasks = "--all-tasks" in sys.argv
-    args = [a for a in sys.argv if a != "--all-tasks"]
+    probe = (
+        "inf"
+        if "--inf" in sys.argv
+        else "M" if "--all-tasks" in sys.argv else "1"
+    )
+    all_tasks = probe != "1"
+    args = [a for a in sys.argv if a not in ("--all-tasks", "--inf")]
     pre_dir, ft_dir = Path(args[1]), Path(args[2])
-    name = "distance_M.npz" if all_tasks else "distance.npz"
+    name = f"distance_{probe}.npz" if all_tasks else "distance.npz"
     pre = np.load(pre_dir / name)
     ft = np.load(ft_dir / name)
     Ms = sorted(set(ft["M"].tolist()))
@@ -72,9 +78,12 @@ def main() -> None:
             run = d / f"M{m}"
             curve(ax, f, m, "ridge", c, "-", run, f"M = {m}")
             curve(ax, f, m, "dmmse", c, "--", run, None)
-    probe = "M" if all_tasks else "1"
-    style(a, f"Pre-training, on D({probe})")
-    style(b, f"Fine-tuning, on D_new({probe})")
+    if probe == "inf":
+        style(a, "Pre-training, on D(∞)")
+        style(b, "Fine-tuning, on D(∞)")
+    else:
+        style(a, f"Pre-training, on D({probe})")
+        style(b, f"Fine-tuning, on D_new({probe})")
     a.set_ylabel("L2 distance of predictions")
     a.plot([], [], "k-", label="to ridge")
     a.plot([], [], "k--", label="to memorization")

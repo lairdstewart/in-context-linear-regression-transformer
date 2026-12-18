@@ -100,10 +100,13 @@ modal run modal_distance.py::start
 modal run modal_distance.py::download   # distance.npz, eval.csv
 modal run modal_distance.py::start_all_tasks     # on D(M), D_new(M)
 modal run modal_distance.py::download_all_tasks  # distance_M.npz
+modal run modal_distance.py::start_all_tasks --probe inf     # on D(inf)
+modal run modal_distance.py::download_all_tasks --probe inf  # distance_inf.npz
 ```
 
 With `--all-tasks`, `distance.py` and `plot_distance.py` use each run's own $M$
-tasks ($DD^((M))$, $DD^((M))_"new"$) instead of $DD^((1))$:
+tasks ($DD^((M))$, $DD^((M))_"new"$) instead of $DD^((1))$; with `--inf`, both
+sweeps use the same $DD^((infinity))$:
 
 ```sh
 uv run python distance.py runs/full-model runs/full-model-finetune --all-tasks

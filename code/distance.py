@@ -1,6 +1,6 @@
 """Distance to ridge and dMMSE over training (spec: docs/pca.typ).
 
-Usage: uv run python distance.py runs/<pre> runs/<finetune> [--all-tasks]
+Usage: uv run python distance.py runs/<pre> runs/<finetune> [--all-tasks|--inf]
 
 Distance is the L2 norm of the difference between two prediction vectors
 (B*K entries, the PCA's encoding) on a fixed probe set.
@@ -15,7 +15,9 @@ Distance is the L2 norm of the difference between two prediction vectors
 With --all-tasks, instead each run's own M tasks: pre-training on D(M),
 fine-tuning on D_new(M) (the M new tasks, D(M)'s xs and noise), to ridge and
 dMMSE_M only. Predictions in preds_M.npz / preds_Mnew.npz, distances in
-distance_M.npz.
+distance_M.npz. With --inf, the same on D(inf) (one set for every run;
+preds_inf.npz, distance_inf.npz), dMMSE_M over the pre-training tasks for
+pre-training and over the new tasks for fine-tuning.
 
 Plot with plot_distance.py.
 """
@@ -33,7 +35,6 @@ from pca import d1_inputs, dmmse_preds, predict_run, ridge_preds
 from plot_pca import t_crit_of
 
 NEW_PREDS: str = "preds_1new.npz"
-ALL_OUT: str = "distance_M.npz"
 
 
 def d1_new_inputs(cfg: Config) -> tuple[torch.Tensor, torch.Tensor]:
@@ -112,17 +113,29 @@ def ft_distances(pre: Path, ft: Path) -> Path:
 
 
 def dm_inputs(
-    cfg: Config, M: int, new: bool
+    cfg: Config, M: int, new: bool, probe: str = "M"
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-    """D(M), or D_new(M) if `new` (same xs and noise), as (xs, ys, tasks)."""
+    """(xs, ys, tasks): the run's M tasks (the new ones if `new`) and, for
+    probe "M", D(M) on them (D_new(M): same xs and noise), or for probe
+    "inf", D(inf), the same set for every run."""
     arr = data.make_new_task_array(cfg) if new else data.make_task_array(cfg)
-    xs, ys, _ = data.make_eval_set(cfg, arr[:M], M)
+    if probe == "inf":
+        xs, ys, _ = data.make_eval_set(cfg, None, 0)
+    else:
+        xs, ys, _ = data.make_eval_set(cfg, arr[:M], M)
     return xs, ys, arr[:M]
 
 
-def all_task_distances(sweep: Path, new: bool) -> Path:
-    """Each run on its own D(M) (D_new(M) if `new`): distance of every
-    checkpoint to ridge and to dMMSE_M over the same M tasks."""
+def preds_name(new: bool, probe: str) -> str:
+    if probe == "inf":
+        return "preds_inf.npz"
+    return "preds_Mnew.npz" if new else "preds_M.npz"
+
+
+def all_task_distances(sweep: Path, new: bool, probe: str = "M") -> Path:
+    """Distance of every checkpoint to ridge and to dMMSE_M over the run's
+    own M tasks (the new ones if `new`), on D(M) / D_new(M) (probe "M") or on
+    D(inf) (probe "inf"). Saved to distance_M.npz or distance_inf.npz."""
     out: dict[str, list[np.ndarray]] = {
         "M": [],
         "step": [],
@@ -132,24 +145,24 @@ def all_task_distances(sweep: Path, new: bool) -> Path:
     for run in run_dirs(sweep):
         cfg = Config.load_json(run / "config.json")
         M = cfg.Ms[0]
-        xs, ys, tasks = dm_inputs(cfg, M, new)
-        name = "preds_Mnew.npz" if new else "preds_M.npz"
-        steps, preds = predict_run(run, (xs, ys), name)
+        xs, ys, tasks = dm_inputs(cfg, M, new, probe)
+        steps, preds = predict_run(run, (xs, ys), preds_name(new, probe))
         out["M"].append(np.full(len(steps), M))
         out["step"].append(steps)
         out["ridge"].append(l2(preds, ridge_preds(xs, ys, cfg.sigma2)))
         out["dmmse"].append(l2(preds, dmmse_preds(xs, ys, tasks, cfg.sigma2)))
-    path = sweep / ALL_OUT
+    path = sweep / f"distance_{probe}.npz"
     np.savez(path, **{k: np.concatenate(v) for k, v in out.items()})
     return path
 
 
 def main() -> None:
     pre, ft = Path(sys.argv[1]), Path(sys.argv[2])
-    if "--all-tasks" in sys.argv:
-        print(all_task_distances(pre, new=False))
-        print(all_task_distances(ft, new=True))
-        return
+    for flag, probe in (("--all-tasks", "M"), ("--inf", "inf")):
+        if flag in sys.argv:
+            print(all_task_distances(pre, False, probe))
+            print(all_task_distances(ft, True, probe))
+            return
     print(pre_distances(pre))
     print(ft_distances(pre, ft))
 

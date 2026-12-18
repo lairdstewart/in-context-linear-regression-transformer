@@ -67,3 +67,12 @@ def test_all_task_distances(tiny_cfg: Config, tmp_path: Path) -> None:
     old = data.make_eval_set(cfg, data.make_task_array(cfg)[:4], 4)
     assert torch.equal(xs, old[0])
     assert torch.equal(tasks, data.make_new_task_array(cfg)[:4])
+
+
+def test_inf_probe_same_set_for_pre_and_ft(tiny_cfg: Config) -> None:
+    cfg = dataclasses.replace(tiny_cfg, finetune_from="x", seed_train=6)
+    a = distance.dm_inputs(tiny_cfg, 4, False, "inf")
+    b = distance.dm_inputs(cfg, 4, True, "inf")
+    assert torch.equal(a[0], b[0]) and torch.equal(a[1], b[1])
+    assert torch.equal(b[2], data.make_new_task_array(cfg)[:4])
+    assert torch.equal(a[2], data.make_task_array(tiny_cfg)[:4])

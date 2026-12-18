@@ -6,6 +6,8 @@ Distance to ridge and dMMSE over training on Modal (spec: docs/pca.typ).
     modal run modal_distance.py::download   # distance.npz, eval.csv
     modal run modal_distance.py::start_all_tasks     # on D(M), D_new(M)
     modal run modal_distance.py::download_all_tasks  # distance_M.npz
+    modal run modal_distance.py::start_all_tasks --probe inf     # on D(inf)
+    modal run modal_distance.py::download_all_tasks --probe inf  # distance_inf.npz
 
 `start` launches an orchestrator on the deployed app and returns. It computes
 each fine-tuning run's preds_1new.npz in parallel on CPU, then runs
@@ -78,52 +80,55 @@ def run_all() -> None:
 @app.function(
     image=image, cpu=8, memory=8192, volumes={RUNS: volume}, timeout=6 * 3600
 )
-def predict_all_tasks_one(root: str, M: int) -> None:
+def predict_all_tasks_one(root: str, M: int, probe: str) -> None:
     sys.path.insert(0, REMOTE_CODE)
     from config import Config
-    from distance import dm_inputs
+    from distance import dm_inputs, preds_name
     from pca import predict_run
 
     run = Path(RUNS) / root / f"M{M}"
     new = root == FT
-    xs, ys, _ = dm_inputs(Config.load_json(run / "config.json"), M, new)
-    predict_run(run, (xs, ys), "preds_Mnew.npz" if new else "preds_M.npz")
+    cfg = Config.load_json(run / "config.json")
+    xs, ys, _ = dm_inputs(cfg, M, new, probe)
+    predict_run(run, (xs, ys), preds_name(new, probe))
     volume.commit()
 
 
 @app.function(
     image=image, cpu=8, memory=16384, volumes={RUNS: volume}, timeout=3600
 )
-def all_task_distances() -> None:
+def all_task_distances(probe: str) -> None:
     sys.path.insert(0, REMOTE_CODE)
     from distance import all_task_distances
 
     volume.reload()
-    print(all_task_distances(Path(RUNS) / PRE, new=False))
-    print(all_task_distances(Path(RUNS) / FT, new=True))
+    print(all_task_distances(Path(RUNS) / PRE, False, probe))
+    print(all_task_distances(Path(RUNS) / FT, True, probe))
     volume.commit()
 
 
 @app.function(image=image, volumes={RUNS: volume}, timeout=8 * 3600)
-def run_all_tasks() -> None:
+def run_all_tasks(probe: str) -> None:
     calls = [
-        predict_all_tasks_one.spawn(root, M) for root in (PRE, FT) for M in MS
+        predict_all_tasks_one.spawn(root, M, probe)
+        for root in (PRE, FT)
+        for M in MS
     ]
     for call in calls:
         call.get()
-    all_task_distances.remote()
+    all_task_distances.remote(probe)
     print("done")
 
 
 @app.local_entrypoint()
-def start_all_tasks() -> None:
-    call = modal.Function.from_name(app.name, "run_all_tasks").spawn()
+def start_all_tasks(probe: str = "M") -> None:
+    call = modal.Function.from_name(app.name, "run_all_tasks").spawn(probe)
     print(f"started {call.object_id}; follow with `modal app logs {app.name}`")
 
 
 @app.local_entrypoint()
-def download_all_tasks() -> None:
-    for name in (f"{PRE}/distance_M.npz", f"{FT}/distance_M.npz"):
+def download_all_tasks(probe: str = "M") -> None:
+    for name in (f"{PRE}/distance_{probe}.npz", f"{FT}/distance_{probe}.npz"):
         dest = CODE / "runs" / name
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(read_file.remote(name))
