@@ -351,6 +351,13 @@ $DD^((1))_"new"$ (run 2026-12-17 on Modal, CPU only).
 )
 
 #figure(
+  image("figures/full-model-distance-inf.png", width: 100%),
+  caption: [As the first distance figure, but both panels on the same
+    $DD^((infinity))$. Memorization is dMMSE#sub[$M$] over the pre-training
+    tasks (left) and over the new tasks (right).],
+)
+
+#figure(
   image("figures/full-model-distance-tcrit.png", width: 100%),
   caption: [Fine-tuning: L2 distance on $DD^((1))_"new"$ from each checkpoint to
     the same $M$'s pre-training checkpoint at $tcrit(M)$, with fine-tuning's
