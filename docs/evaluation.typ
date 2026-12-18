@@ -344,6 +344,13 @@ $DD^((1))_"new"$ (run 2026-12-17 on Modal, CPU only).
 )
 
 #figure(
+  image("figures/full-model-distance-all-tasks.png", width: 100%),
+  caption: [As the previous figure, but each run on its own $M$ tasks: left,
+    pre-training on $DD^((M))$; right, fine-tuning on $DD^((M))_"new"$ (512
+    sequences each, tasks drawn uniformly from the $M$ tasks).],
+)
+
+#figure(
   image("figures/full-model-distance-tcrit.png", width: 100%),
   caption: [Fine-tuning: L2 distance on $DD^((1))_"new"$ from each checkpoint to
     the same $M$'s pre-training checkpoint at $tcrit(M)$, with fine-tuning's
