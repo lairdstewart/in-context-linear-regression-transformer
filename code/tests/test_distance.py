@@ -50,3 +50,20 @@ def test_distances(tiny_cfg: Config, tmp_path: Path) -> None:
 def test_l2() -> None:
     X = np.array([[0.0, 0.0], [3.0, 4.0]])
     assert np.allclose(distance.l2(X, np.zeros(2)), [0.0, 5.0])
+
+
+def test_all_task_distances(tiny_cfg: Config, tmp_path: Path) -> None:
+    pre, ft = tmp_path / "pre", tmp_path / "ft"
+    run_sweep(tiny_cfg, pre, "cpu", workers=1)
+    cfg = dataclasses.replace(tiny_cfg, finetune_from=str(pre), seed_train=6)
+    train(cfg, 4, ft / "M4", "cpu")
+
+    p = np.load(distance.all_task_distances(pre, new=False))
+    assert sorted(set(p["M"].tolist())) == [4, 8]
+    f = np.load(distance.all_task_distances(ft, new=True))
+    assert (f["ridge"] > 0).all() and (f["dmmse"] > 0).all()
+
+    xs, ys, tasks = distance.dm_inputs(cfg, 4, new=True)
+    old = data.make_eval_set(cfg, data.make_task_array(cfg)[:4], 4)
+    assert torch.equal(xs, old[0])
+    assert torch.equal(tasks, data.make_new_task_array(cfg)[:4])

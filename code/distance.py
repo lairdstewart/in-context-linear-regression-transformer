@@ -1,6 +1,6 @@
 """Distance to ridge and dMMSE over training (spec: docs/pca.typ).
 
-Usage: uv run python distance.py runs/<pre> runs/<finetune>
+Usage: uv run python distance.py runs/<pre> runs/<finetune> [--all-tasks]
 
 Distance is the L2 norm of the difference between two prediction vectors
 (B*K entries, the PCA's encoding) on a fixed probe set.
@@ -11,6 +11,11 @@ Distance is the L2 norm of the difference between two prediction vectors
   each checkpoint (preds_1new.npz) to ridge, to dMMSE_M over the new tasks,
   and to the same M's pre-training checkpoint at t_crit. Saved to
   <finetune>/distance.npz.
+
+With --all-tasks, instead each run's own M tasks: pre-training on D(M),
+fine-tuning on D_new(M) (the M new tasks, D(M)'s xs and noise), to ridge and
+dMMSE_M only. Predictions in preds_M.npz / preds_Mnew.npz, distances in
+distance_M.npz.
 
 Plot with plot_distance.py.
 """
@@ -28,6 +33,7 @@ from pca import d1_inputs, dmmse_preds, predict_run, ridge_preds
 from plot_pca import t_crit_of
 
 NEW_PREDS: str = "preds_1new.npz"
+ALL_OUT: str = "distance_M.npz"
 
 
 def d1_new_inputs(cfg: Config) -> tuple[torch.Tensor, torch.Tensor]:
@@ -105,8 +111,45 @@ def ft_distances(pre: Path, ft: Path) -> Path:
     return path
 
 
+def dm_inputs(
+    cfg: Config, M: int, new: bool
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """D(M), or D_new(M) if `new` (same xs and noise), as (xs, ys, tasks)."""
+    arr = data.make_new_task_array(cfg) if new else data.make_task_array(cfg)
+    xs, ys, _ = data.make_eval_set(cfg, arr[:M], M)
+    return xs, ys, arr[:M]
+
+
+def all_task_distances(sweep: Path, new: bool) -> Path:
+    """Each run on its own D(M) (D_new(M) if `new`): distance of every
+    checkpoint to ridge and to dMMSE_M over the same M tasks."""
+    out: dict[str, list[np.ndarray]] = {
+        "M": [],
+        "step": [],
+        "ridge": [],
+        "dmmse": [],
+    }
+    for run in run_dirs(sweep):
+        cfg = Config.load_json(run / "config.json")
+        M = cfg.Ms[0]
+        xs, ys, tasks = dm_inputs(cfg, M, new)
+        name = "preds_Mnew.npz" if new else "preds_M.npz"
+        steps, preds = predict_run(run, (xs, ys), name)
+        out["M"].append(np.full(len(steps), M))
+        out["step"].append(steps)
+        out["ridge"].append(l2(preds, ridge_preds(xs, ys, cfg.sigma2)))
+        out["dmmse"].append(l2(preds, dmmse_preds(xs, ys, tasks, cfg.sigma2)))
+    path = sweep / ALL_OUT
+    np.savez(path, **{k: np.concatenate(v) for k, v in out.items()})
+    return path
+
+
 def main() -> None:
     pre, ft = Path(sys.argv[1]), Path(sys.argv[2])
+    if "--all-tasks" in sys.argv:
+        print(all_task_distances(pre, new=False))
+        print(all_task_distances(ft, new=True))
+        return
     print(pre_distances(pre))
     print(ft_distances(pre, ft))
 

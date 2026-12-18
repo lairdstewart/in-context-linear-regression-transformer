@@ -59,6 +59,8 @@ How to run things: see Running. All paths below are relative to `code/`.
     [`runs/<name>/M{M}/preds_1new.npz`],
     [Distance to ridge, dMMSE and the pre-training $tcrit(M)$ checkpoint],
     [`runs/<name>/distance.npz`],
+    [Predictions on $DD^((M))$ / $DD^((M))_"new"$, distance over all $M$ tasks],
+    [`runs/<name>/M{M}/preds_M{,new}.npz`, `runs/<name>/distance_M.npz`],
     [Plots],
     [Shown on screen; `plot_eval_sweep.py`, `plot_finetune.py`, `plot_pca.py`,
       `plot_pca_finetune.py` and `plot_distance.py` can save PNGs],

@@ -79,6 +79,9 @@ Plots (log step, linear distance):
   Per $M$: distance to ridge and to dMMSE#sub[$M$] (over the pre-training tasks,
   or the new tasks for fine-tuning), smoothed as above, with a dot at
   $tcrit(M)$.
+- The same two panels on each run's own $M$ tasks: $DD^((M))$ (512 sequences,
+  tasks drawn uniformly from the $M$ tasks) for pre-training, and
+  $DD^((M))_"new"$ (the $M$ new tasks, same inputs and noise) for fine-tuning.
 - Fine-tuning only, on $DD^((1))_"new"$: per $M$, distance from each checkpoint
   to that $M$'s pre-training checkpoint at $tcrit(M)$. A dip close to 0 means
   fine-tuning passes back through the same point, not just equally close to
