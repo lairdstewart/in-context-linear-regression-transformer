@@ -1,7 +1,7 @@
 """Plot distance to ridge and dMMSE over training (spec: docs/pca.typ).
 
 Usage: uv run python plot_distance.py runs/<pre> runs/<finetune> [prefix]
-       [--all-tasks|--inf] [--m M]
+       [--all-tasks|--inf] [--m M] [--plain]
 
 Reads distance.npz from both sweeps (distance.py). Saves <prefix>.png and
 <prefix>-tcrit.png if a prefix is given, else shows them. Log step axis
@@ -16,6 +16,7 @@ Reads distance.npz from both sweeps (distance.py). Saves <prefix>.png and
 - With --m M (and --all-tasks or --inf): one run only, ridge and
   memorization as two colors in each panel, no titles, t_crit as a red
   dotted vertical line.
+- With --plain: no panel titles and no t_crit dots.
 - <prefix>-tcrit.png: per M, distance on D_new(1) from each fine-tuning
   checkpoint to that M's pre-training checkpoint at t_crit.
 """
@@ -37,7 +38,7 @@ def curve(
     key: str,
     color: tuple,
     ls: str,
-    run: Path,
+    run: Path | None,
     label: str | None,
 ) -> None:
     rows = (f["M"] == m) & (f["step"] > 0)
@@ -45,7 +46,7 @@ def curve(
     sm = smooth(s, y)
     ax.plot(s, y, lw=0.5, ls=ls, color=color, alpha=0.2)
     ax.plot(s, sm, lw=1.6, ls=ls, color=color, label=label)
-    tc = t_crit_of(run)
+    tc = t_crit_of(run) if run is not None else None
     if tc is not None and tc in s:
         j = int(np.flatnonzero(s == tc)[0])
         ax.plot(tc, sm[j], "o", ms=6, color=color, mec="black", zorder=5)
@@ -101,6 +102,8 @@ def main() -> None:
         else "M" if "--all-tasks" in sys.argv else "1"
     )
     all_tasks = probe != "1"
+    plain = "--plain" in sys.argv
+    sys.argv = [a for a in sys.argv if a != "--plain"]
     one = None
     if "--m" in sys.argv:
         i = sys.argv.index("--m")
@@ -120,15 +123,20 @@ def main() -> None:
         return
     Ms = sorted(set(ft["M"].tolist()))
     colors = plt.cm.viridis(np.linspace(0, 0.9, len(Ms)))
-    note = f"bold: smoothed, σ = {SMOOTH_SIGMA} decade; o = t_crit"
+    note = f"bold: smoothed, σ = {SMOOTH_SIGMA} decade"
+    if not plain:
+        note += "; o = t_crit"
 
     fig, (a, b) = plt.subplots(1, 2, figsize=(14, 5.5), sharey=True)
     for m, c in zip(Ms, colors):
         for ax, f, d in ((a, pre, pre_dir), (b, ft, ft_dir)):
-            run = d / f"M{m}"
+            run = None if plain else d / f"M{m}"
             curve(ax, f, m, "ridge", c, "-", run, f"M = {m}")
             curve(ax, f, m, "dmmse", c, "--", run, None)
-    if probe == "inf":
+    if plain:
+        style(a, "")
+        style(b, "")
+    elif probe == "inf":
         style(a, "Pre-training, on D(∞)")
         style(b, "Fine-tuning, on D(∞)")
     else:
