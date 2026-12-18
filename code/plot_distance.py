@@ -7,8 +7,8 @@ Reads distance.npz from both sweeps (distance.py). Saves <prefix>.png and
 (fine-tuning steps restart at 0, so step 0 is left out), linear distance.
 
 - <prefix>.png: left, pre-training on D(1); right, fine-tuning on D_new(1).
-  Per M, distance to ridge (solid) and to dMMSE_M (dashed; pre-training or
-  new tasks), smoothed (bold) over raw (faint), dot at each run's t_crit.
+  Per M, distance to ridge (solid) and to memorization, dMMSE_M (dashed;
+  pre-training or new tasks), smoothed (bold) over raw (faint), dot at each run's t_crit.
 - <prefix>-tcrit.png: per M, distance on D_new(1) from each fine-tuning
   checkpoint to that M's pre-training checkpoint at t_crit.
 """
@@ -70,7 +70,7 @@ def main() -> None:
     style(b, "Fine-tuning, on D_new(1)")
     a.set_ylabel("L2 distance of predictions")
     a.plot([], [], "k-", label="to ridge")
-    a.plot([], [], "k--", label="to dMMSE_M")
+    a.plot([], [], "k--", label="to memorization")
     a.legend(fontsize=8, title=note, title_fontsize=7, ncol=2)
     fig.tight_layout()
 
