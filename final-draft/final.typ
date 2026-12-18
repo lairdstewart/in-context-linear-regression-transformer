@@ -110,7 +110,9 @@ $
   ell_N (f)=1/N 1/K sum_(i=1)^N sum_(j=1)^K (f(S^i_(lt.eq j))-y^i_j)^2
 $ <loss>
 
-where $f()$ is the transformer's extracted value of $y$.
+where $f()$ is the transformer's extracted value of $y$. During training a model
+with task diversity $M$, each batch consists of 512 sequences. Each sequence has
+a single task drawn from $cal(T)_M$ and 16 inputs $x~cal(N)(0, I_8)$.
 
 Empirically, we find the networks settle into one of two learned algorithms:
 memorization and ridge regression. In the former, the network memorizes the
@@ -235,20 +237,16 @@ tasks for all task diversities.
 
 == L2 Distance
 
-TODO: explain this better -- also update to explain how its a fixed 512 set.
-
-@side-by-side-loss shows the models temporarily implement a general algorithm,
-but cannot say what it is. We can directly measure how similar the model's
-internal algorithm is to the theoretical algorithms (@memorization, @ridge) by
-measuring the L2 distance between the outputs of the two. Construct the vector
-of predictions as
-$
-  (f(S^1),f(S^2),dots, f(S^N)) in RR^(N K) "where" f(S)eq.delta (f(S_(lt.eq 1)), f(S_(lt.eq
-      2)),dots,f(S_(lt.eq K))) in RR^K
-$
-
-and calculate the L2 distance between this vector generated from the transformer
-and the theoretical ridge and memorization algorithms.
+@side-by-side-loss suggests the models temporarily implement a general
+algorithm. In fact, because ridge regression is the Bayes optimal posterior, the
+final $D^((infinity))$ loss is a measure of how "close" the model is to
+implementing ridge regression. We can take this idea a step further by directly
+measuring the distance between the model's output and the theoretical ridge or
+memorization outputs. To do so, for each batch of training data, construct a
+vector of the model's predicted outputs
+$(y_1^1, y_2^1, dots y_(16)^1, y_1^2, y_2^2, dots y_(15)^512, y_(16)^512) in
+RR^(N K)$ and compare it to the predictions which the theoretical ridge @ridge
+or memorization @memorization algorithms would produce using an L2 norm.
 
 #figure(
   image("../docs/figures/full-model-distance.png", width: 100%),
@@ -264,11 +262,9 @@ and the theoretical ridge and memorization algorithms.
 
 @l2-distance shows the L2 distance between the models' output and the ridge
 (solid) and memorization (dashed) algorithms. As expected, the transient ridge
-phenomenon (is realized?) as a non-monotonic trajectory and the memorization L2
+phenomenon appears as a non-monotonic trajectory and the memorization L2
 trajectory terminates at its minimum. Notably, the ridge minimum L2 norm is not
 as small during fine-tuning as it is during training.
-
-TODO: surprise about critical points.
 
 = Local Learning Coefficient (LLC)
 
