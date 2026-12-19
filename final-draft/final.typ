@@ -42,7 +42,10 @@ concise. We expect the report to be at most 8 pages (excluding references).
     then analyze the transformer's development via loss and L2 distance between
     model outputs and those of idealized regression and memorization algorithms.
     Finally, I introduce the local learning coefficient and explore it as an
-    unsupervised alternative to the L2 distance metric. I find that XXX
+    unsupervised alternative to the L2 distance metric. I find that during
+    "fine-tuning" the model undergoes a similar temporary transition past the
+    idealized regression algorithm. Further, the LLC trajectory over model
+    training checkpoints does not reveal the ridge phenomenon.
 
     _Under high-level guidance I used AI to implement all code and run the
     training and analysis on rented GPUs. The experimental design, analysis
@@ -71,12 +74,12 @@ theory of learning dynamics may also help analyze (historically non-robust
 @siddiqui2026) LLM unlearning techniques by identifying the "inverse" of these
 developmental structural shifts to understand what has been unlearned.
 
-In-context linear regression transformers offer a (testbed?) to explore these
-questions in a simpler setting. These models operate on a dictionary of real
-numbers and learn to predict, in-context, sequences of ${x,y}$ pairs drawn from
-a linear model with Gaussian noise. In this setting we know which algorithms the
-transformers will implement ex-ante and are (empowered?) to perform (direct
-causal experiments?) on the data distribution.
+In-context linear regression transformers offer a testbed to explore these
+questions. These models operate on a dictionary of real numbers and learn to
+predict, in-context, sequences of ${x,y}$ pairs drawn from a linear model with
+Gaussian noise. Ownership of the data-generation process and ex-ante knowledge
+of the optimal algorithms allow us to causally intervene on and investigate
+internal model development.
 
 = Setup
 
@@ -182,7 +185,7 @@ to pre-training?
 The second part of this paper applies the Local Learning Coefficient (LLC) to
 developmental analysis of the model. Carroll et al. use the LLC to evaluate the
 model at the end of, but not during, training. While it's mathematically
-imprecise to do so, some have found it (empirically?) useful in making
+imprecise to do so, some have found it qualitatively useful in making
 categorizing the development of language models @wang2024.
 
 = Developmental Interpretability of "Fine-tuning"
@@ -318,7 +321,7 @@ line and memorizes at the end).
     Error bars: standard deviation over the SGLD chains. The vertical line
     indicates the point of minimum generalization error. The plots curves are
     discontinuous because the calculation of $ell_n (w)$ depends on the training
-    data which changes for fine-tuning.],
+    distribution which shifts],
 )<llc-fig>
 
 = Conclusion
@@ -332,7 +335,8 @@ reveal the ridge phenomenon.
 
 To aid developmental interpretability, the LLC leaves much to be desired.
 Although it can can refined in various ways (cf @wang2024) a scalar will
-struggle to describe the complexity in development of a model's internals.
+struggle to describe the complexity in development of a model's internals. Other
+developments or artifacts from Singular Learning Theory may still be useful.
 
 #show: appendix
 
