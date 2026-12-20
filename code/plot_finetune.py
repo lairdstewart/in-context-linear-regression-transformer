@@ -27,7 +27,7 @@ import numpy as np
 
 import data
 from config import Config
-from eval import SMOOTH_SIGMA, smooth
+from eval import smooth
 
 # Fixed series colors (validated categorical slots 1-3).
 SERIES: dict[str, tuple[str, str]] = {
@@ -80,9 +80,6 @@ def plot_dinf(pre: Path, ft: Path, Ms: list[int]) -> plt.Figure:
     axes[1].plot([], [], "o", color="gray", mec="black", label="t_crit(M)")
     axes[1].plot([], [], color="gray", lw=1, ls="--", label="predict 0")
     axes[1].legend(loc="lower left")
-    fig.suptitle(
-        f"D(∞) loss, raw (faint) and smoothed (σ={SMOOTH_SIGMA} decade)"
-    )
     fig.tight_layout()
     return fig
 
